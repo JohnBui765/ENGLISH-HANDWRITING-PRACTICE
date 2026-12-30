@@ -12,6 +12,10 @@ test('every type has a sample that reads with no problem', () => {
     const r = readWorksheet(sample(t.id));
     assert.equal(r.refused, '', t.id);
     assert.deepEqual(r.problems, [], t.id);
+    if (t.reference) {
+      assert.ok(r.exercises.length >= 3 && r.exercises.every(e => e.ref), t.id);
+      continue;
+    }
     assert.equal(r.exercises.length, 1, t.id);
     assert.equal(r.exercises[0].type, t.id);
     assert.ok(r.exercises[0].items.length >= 4, t.id);

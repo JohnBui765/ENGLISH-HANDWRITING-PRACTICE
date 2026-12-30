@@ -1,0 +1,41 @@
+# ==just==, ==already== and ==yet== | B1 | Present perfect
+subtitle: Present perfect: **when** it happened, and **whether we expected it**
+label: Present perfect · Grammar reference
+@ rule | We use ==just== with the present perfect for something that happened ==a very short time ago==.
+drawing:
+<svg viewBox="0 0 600 150" xmlns="http://www.w3.org/2000/svg">
+  <line x1="30" y1="100" x2="570" y2="100" stroke="#888" stroke-width="2"/>
+  <polyline points="558,93 570,100 558,107" fill="none" stroke="#888" stroke-width="2"/>
+  <line x1="120" y1="93" x2="120" y2="107" stroke="#888" stroke-width="2"/>
+  <line x1="470" y1="88" x2="470" y2="112" stroke="#000" stroke-width="3"/>
+  <path d="M 415 80 H 470 M 415 73 V 87" fill="none" stroke="#000" stroke-width="2"/>
+  <text x="442" y="68" font-size="16" text-anchor="middle">just</text>
+  <text x="120" y="130" font-size="13" text-anchor="middle" letter-spacing="2">EARLIER TODAY</text>
+  <text x="470" y="130" font-size="13" text-anchor="middle" letter-spacing="2">NOW</text>
+  <circle cx="510" cy="24" r="9" fill="none" stroke="#000" stroke-width="2"/>
+  <path d="M 510 33 V 58 M 496 44 L 510 40 L 524 46 M 510 58 L 500 76 M 510 58 L 520 76" fill="none" stroke="#000" stroke-width="2"/>
+  <path d="M 250 12 H 450 V 46 H 478 L 470 56 L 462 46 H 250 Z" fill="#fff" stroke="#000" stroke-width="1.5"/>
+  <text x="350" y="35" font-size="16" text-anchor="middle">The bus has just left!</text>
+</svg>
+caption: Fig. 1 — a moment ago, so it still feels new
+- I've **just** had lunch, so I'm not hungry.
+- Lan has **just** called. She's on her way.
+note: **just** and **already** go between **have** and the past participle.
+@ contrast | We use ==already== when it happened ==sooner than we expected==, and ==yet== when we are ==still waiting== for it.
+box: already | **Positive** sentences, between **have** and the past participle.
+- I've **already** done my homework.
+- It's only five o'clock!
+box: yet | dashed | **Questions** and **negatives**, at the end of the sentence.
+- Has the bus come **yet**?
+- No, it hasn't come **yet**.
+@ ask | Ask yourself, in this order
+1. Did it happen **a moment ago**? | just | She's **just** left.
+2. Did it happen **sooner** than someone expected? | already | We've **already** eaten.
+3. Is it a **question** or a **negative** about something we are waiting for? | yet | Has the bus come **yet**?
+@ tip | Asking about it
+- **Have** you **done** it **yet**?
+- Yes, I've just finished. / No, not yet.
+@ watch | Watch out
+1. I've **yet** finished. | I've **already** finished.
+2. I just have eaten. | I've **just** eaten.
+3. I haven't eaten **already**. | I haven't eaten **yet**.

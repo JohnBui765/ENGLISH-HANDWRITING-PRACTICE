@@ -5,10 +5,11 @@
 //   ___                 three or more underscores: an empty gap (where an option goes)
 //   {right* | wrong}    a choice; * marks the right one
 //   **bold**            bold
+//   ==word==            the accent: the words a rule is about (grammar reference pages)
 //   _italic_            italic (only around letters, so snake_case and ___ stay as they are)
 //
 // parseInline(text) -> { tokens, problems }
-//   tokens: { t: 'text', text, style: 'regular' | 'bold' | 'italic' }
+//   tokens: { t: 'text', text, style: 'regular' | 'bold' | 'italic' | 'accent' }
 //           { t: 'gap', answers: [..] }   (answers [] = open gap)
 //           { t: 'blank' }
 //           { t: 'choice', options: [{ text, right }] }
@@ -31,6 +32,12 @@ export function parseInline(source) {
     if (ch === '*' && text[i + 1] === '*') {
       flush();
       style = style === 'bold' ? 'regular' : 'bold';
+      i += 2;
+      continue;
+    }
+    if (ch === '=' && text[i + 1] === '=') {
+      flush();
+      style = style === 'accent' ? 'regular' : 'accent';
       i += 2;
       continue;
     }
@@ -97,6 +104,7 @@ export function parseInline(source) {
   }
   flush();
   if (style === 'bold') problems.push('A ** for bold is not closed');
+  if (style === 'accent') problems.push('A == for the accent is not closed');
   return { tokens, problems };
 }
 

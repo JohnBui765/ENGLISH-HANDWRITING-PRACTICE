@@ -1,0 +1,17 @@
+grammar: Grammar reference page ({COUNT} rules), printed before the exercises
+  {TARGET_LINE}
+  This part is not an exercise. It explains the target grammar as a coursebook's grammar reference page does: {COUNT} short rules, each with two or three examples, in the students' order of learning. Use these blocks, each starting with its own @ line:
+  - "@ rule | " and the rule in one or two short sentences. Put the words the rule is about between double equals signs: We use ==just== for something that happened ==a very short time ago==. Under it: two or three example lines that start with "- " (target words in **bold**), and at most one "note: " line.
+  - "@ contrast | " and a rule that compares two forms. Under it two boxes, each "box: <the form> | <when we use it, in one sentence>" ("box: <the form> | dashed | …" draws the second box with a dashed line), each followed by one or two "- " example lines. Use a contrast for at most one of the {COUNT} rules.
+  - "@ tip | " and a short heading (Asking about it), then two "- " lines: a question and its short answer.
+  - "@ watch | Watch out" and three numbered lines: a typical mistake | the correct sentence.
+  {ASK_RULE}
+  {DRAWING_RULE}
+  Mark-up on this page: **bold**, ==accent== and _italic_ only, never [ ] or { }. The numbered lines of @ ask and @ watch are not exercise items: don't count them in "# total".
+  Example:
+    @ rule | We use ==just== with the present perfect for something that happened ==a very short time ago==.
+    - I've **just** had lunch, so I'm not hungry.
+    - Lan has **just** called. She's on her way.
+    note: **just** goes between **have** and the past participle.
+    @ watch | Watch out
+    1. I just have eaten. | I've **just** eaten.

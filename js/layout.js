@@ -5,16 +5,24 @@
 //   layoutWorksheet(sheet, options) -> { pages: [{ ops }], studentPages, keyStart, title }
 //   options = { measure(font, size, text) -> width in points,
 //               version: 'student+key' | 'student' | 'key' | 'teacher',
-//               colour: 'colour' | 'bw', edges: 'full' | 'classic',
-//               nameLine: true, marks: true, badge: 'Worksheet', seed: 1 }
+//               look: 'classic' | 'blueprint', colour: 'colour' | 'bw' (classic only),
+//               edges: 'full' | 'classic', nameLine: true, marks: true, badge: 'Worksheet',
+//               handout: '' | 'A' … (exercise numbers A1, A2 …), seed: 1 }
 //
 // Operations (y is a text's baseline, or a shape's top):
-//   { op: 'text', x, y, text, font, size, color }          font: regular bold semibold italic hand
-//   { op: 'rect', x, y, w, h, r, fill, stroke, sw }
+//   { op: 'text', x, y, text, font, size, color, sp }      font: a key of FONT_FILES; sp = letter spacing
+//   { op: 'rect', x, y, w, h, r, fill, stroke, sw, dash }   dash = [on, off] in points
 //   { op: 'circle', cx, cy, r, fill }
-//   { op: 'line', x1, y1, x2, y2, w, color }
+//   { op: 'line', x1, y1, x2, y2, w, color, dash }
+//   { op: 'path', x, y, s, d, stroke, sw, fill, dash }      an SVG path: its (px, py) is at (x + s·px, y + s·py)
 //   { op: 'dots', x1, x2, y, color }                       a dotted write-on line
 //   { op: 'oval', x, y, w, h, color, sw }                  a circled answer (teacher copy)
+//
+// Two looks: Classic (navy and red, Source Sans 3 and Caveat) and Blueprint (an engineering-
+// drawing look for black-and-white printing: black and greys only, the Barlow fonts, thin boxes
+// with crosshair marks at their corners). The layout works with the logical fonts regular, bold,
+// semibold, italic, hand, head (headings), headM and cond (small spaced capitals); LOOK_FONTS
+// turns them into the look's font files.
 //
 // The rules (Two's decisions, December 2026): A4 portrait; Full page edges 7 mm at the sides
 // and 6 mm at the top (the printer-safe edges of Hanzi Grid), Classic 15 mm; an exercise never
@@ -25,6 +33,7 @@ import { exerciseMarks, totalMarks, printedExercises } from './format.js';
 import { typeById } from './types.js';
 import { parseInline } from './markup.js';
 import { mysteryGrid, classicGrid, numberGrid, gridLetters } from './crossword.js';
+import { referenceSections, referenceBlocks } from './reference.js';
 
 export const MM = 72 / 25.4;
 export const PAGE_W = 210 * MM;
@@ -37,14 +46,26 @@ export const EDGES = {
 
 export const PALETTES = {
   colour: { navy: '#1f2a44', red: '#c0392b', ink: '#1a1a1a', grey: '#666666', soft: '#f3efe8', panel: '#eef1f6',
-    line: '#9a9a9a', hand: '#2a5b8c', bandText: '#c9d1e3', dots: '#7a7a7a', white: '#ffffff' },
+    line: '#9a9a9a', hand: '#2a5b8c', bandText: '#c9d1e3', dots: '#7a7a7a', white: '#ffffff',
+    accent: '#c0392b', box: '#b9c2d3', cross: '#1f2a44', label: '#5d6b85', faint: '#d6d6d6', shade: '#f6d9d5', drawInk: '#1f2a44' },
   bw: { navy: '#262626', red: '#454545', ink: '#000000', grey: '#555555', soft: '#eeeeee', panel: '#f2f2f2',
-    line: '#888888', hand: '#333333', bandText: '#dddddd', dots: '#666666', white: '#ffffff' },
+    line: '#888888', hand: '#333333', bandText: '#dddddd', dots: '#666666', white: '#ffffff',
+    accent: '#454545', box: '#a0a0a0', cross: '#333333', label: '#555555', faint: '#d0d0d0', shade: '#dddddd', drawInk: '#000000' },
+  // Blueprint: black and greys only (Two, 30 Dec 2026: made for black-and-white printing).
+  blueprint: { navy: '#262626', red: '#666666', ink: '#1c1c1c', grey: '#5e5e5e', soft: '#f0f0f0', panel: '#f5f5f5',
+    line: '#8a8a8a', hand: '#5a5a5a', bandText: '#dddddd', dots: '#8a8a8a', white: '#ffffff',
+    accent: '#5c5c5c', box: '#9c9c9c', cross: '#3a3a3a', label: '#666666', faint: '#d2d2d2', shade: '#e2e2e2', drawInk: '#1c1c1c' },
+};
+
+// The logical fonts of each look; a key that is not listed is a font file of its own.
+export const LOOK_FONTS = {
+  classic: { head: 'bold', headM: 'semibold', cond: 'regular' },
+  blueprint: { regular: 'bpRegular', bold: 'bpSemibold', semibold: 'bpSemibold', italic: 'bpItalic', hand: 'bpItalic',
+    head: 'bpHead', headM: 'bpHeadMedium', cond: 'bpCond' },
 };
 
 const SIZE = { body: 11, instruction: 11.5, hand: 16, small: 9, title: 22, subtitle: 10.5, key: 10 };
 const STEP = 16.5;          // points from one body line to the next
-const HAND_SCALE = 1;       // answers in the handwriting font: size SIZE.hand
 
 // A small seeded random number generator (mulberry32), so Make PDF twice gives the same sheet.
 export function random(seed) {
@@ -125,17 +146,19 @@ function atomsOf(tokens, ctx, options = {}) {
   const color = options.color || ctx.pal.ink;
   for (const t of tokens) {
     if (t.t === 'text') {
-      const font = t.style === 'bold' ? 'bold' : t.style === 'italic' ? 'italic' : (options.font || 'regular');
+      const font = t.style === 'bold' ? (options.boldFont || 'bold') : t.style === 'italic' ? 'italic'
+        : t.style === 'accent' ? (options.accentFont || options.boldFont || 'bold') : (options.font || 'regular');
+      const wordColor = t.style === 'accent' ? ctx.pal.accent : t.style === 'bold' && options.boldColor ? options.boldColor : color;
       // Break only at ordinary spaces: a no-break space (\u00a0) stays inside its word.
       const parts = t.text.match(/[ \t\n]+|[^ \t\n]+/g) || [];
       for (const p of parts) {
         if (/^[ \t\n]+$/.test(p)) { pendingSpace = true; continue; }
-        atoms.push({ kind: 'word', text: pretty(p), font, size: options.size || SIZE.body, color: t.style === 'bold' && options.boldColor ? options.boldColor : color, spaceBefore: pendingSpace });
+        atoms.push({ kind: 'word', text: pretty(p), font, size: options.size || SIZE.body, color: wordColor, spaceBefore: pendingSpace });
         pendingSpace = false;
       }
     } else if (t.t === 'gap' || t.t === 'blank') {
       const answer = t.t === 'gap' && options.answers ? (t.answers[0] || '') : '';
-      atoms.push({ kind: 'gap', w: t.t === 'blank' ? 16 * MM : ctx.gapW, answer, letter: t.firstLetter && t.answers[0] ? t.answers[0][0] : '', spaceBefore: pendingSpace });
+      atoms.push({ kind: 'gap', w: t.t === 'blank' ? 16 * MM : ctx.gapW, answer, letter: t.firstLetter && t.answers[0] ? t.answers[0][0] : '', number: t.number || 0, spaceBefore: pendingSpace });
       pendingSpace = false;
     } else if (t.t === 'choice') {
       atoms.push({ kind: 'choice', options: t.options, showRight: !!options.answers, spaceBefore: pendingSpace });
@@ -148,7 +171,7 @@ function atomsOf(tokens, ctx, options = {}) {
 function atomWidth(a, ctx) {
   const m = ctx.measure;
   if (a.kind === 'word') return m(a.font, a.size, a.text);
-  if (a.kind === 'gap') return (a.letter ? m('regular', SIZE.body, a.letter) + 1 : 0) + a.w;
+  if (a.kind === 'gap') return (a.letter ? m('regular', SIZE.body, a.letter) + 1 : 0) + (a.number ? m('bold', SIZE.small, String(a.number)) + 1.5 : 0) + a.w;
   if (a.kind === 'choice') {
     const sep = m('regular', SIZE.body, '/') + 5.2 * MM;
     return 6 + a.options.reduce((s, o) => s + m('regular', SIZE.body, o.text), 0) + sep * (a.options.length - 1);
@@ -196,6 +219,11 @@ function drawLine(ops, line, x0, baseline, ctx) {
       ops.push({ op: 'text', x: ax, y: baseline, text: a.text, font: a.font, size: a.size, color: a.color });
     } else if (a.kind === 'gap') {
       let gx = ax;
+      if (a.number) {
+        const label = String(a.number);
+        ops.push({ op: 'text', x: gx, y: baseline - 1, text: label, font: 'bold', size: SIZE.small, color: ctx.pal.grey });
+        gx += m('bold', SIZE.small, label) + 1.5;
+      }
       if (a.letter) {
         ops.push({ op: 'text', x: ax, y: baseline, text: a.letter, font: 'regular', size: SIZE.body, color: ctx.pal.ink });
         gx += m('regular', SIZE.body, a.letter) + 1;
@@ -227,7 +255,7 @@ function drawLine(ops, line, x0, baseline, ctx) {
 function handText(ops, rawText, x, y, maxW, ctx) {
   const text = pretty(rawText);
   const font = ctx.covers('hand', text) ? 'hand' : 'italic';
-  let size = font === 'hand' ? SIZE.hand * HAND_SCALE : SIZE.body + 0.5;
+  let size = font === 'hand' ? ctx.handSize : SIZE.body + 0.5;
   const w = ctx.measure(font, size, text);
   if (maxW > 0 && w > maxW) size = Math.max(7, size * maxW / w);
   ops.push({ op: 'text', x, y, text, font, size, color: ctx.pal.hand });
@@ -249,9 +277,46 @@ function plainTokens(text, style = 'regular') {
 
 // ---------------------------------------------------------------- exercises
 function numberOp(ops, n, xRight, baseline, ctx) {
+  if (ctx.bp) {
+    const text = `${n}.`;
+    const w = ctx.measure('regular', SIZE.body, text);
+    ops.push({ op: 'text', x: xRight - w + 2, y: baseline, text, font: 'regular', size: SIZE.body, color: n === 0 ? ctx.pal.grey : ctx.pal.ink });
+    return;
+  }
   const text = String(n);
   const w = ctx.measure('bold', SIZE.body, text);
   ops.push({ op: 'text', x: xRight - w, y: baseline, text, font: 'bold', size: SIZE.body, color: n === 0 ? ctx.pal.red : ctx.pal.ink });
+}
+
+// The exercise's number as printed: 3, or B3 with a handout letter.
+function exerciseLabel(n, ctx) {
+  return `${ctx.handout || ''}${n}`;
+}
+
+// A thin box; in the blueprint look with crosshair marks at its corners.
+export function frameOps(x, y, w, h, ctx, { dash = null, fill = null, stroke = null, cross = true, r = 0 } = {}) {
+  const ops = [{ op: 'rect', x, y, w, h, r, fill, stroke: stroke || ctx.pal.box, sw: 0.7, dash }];
+  if (cross && ctx.bp) {
+    const e = 2.6 * MM;
+    for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
+      ops.push({ op: 'line', x1: cx - e, y1: cy, x2: cx + e, y2: cy, w: 0.45, color: ctx.pal.cross });
+      ops.push({ op: 'line', x1: cx, y1: cy - e, x2: cx, y2: cy + e, w: 0.45, color: ctx.pal.cross });
+    }
+  }
+  return ops;
+}
+
+// A small label in spaced capitals (blueprint) or small semibold capitals (classic).
+export function labelOp(text, x, y, ctx, { color = null, align = 'left', size = 7.6 } = {}) {
+  const t = String(text).toUpperCase();
+  const font = ctx.bp ? 'cond' : 'semibold';
+  const sp = ctx.bp ? 1.25 : 0.5;
+  const w = labelWidth(text, ctx, size);
+  const x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+  return { op: 'text', x: x0, y, text: t, font, size, color: color || ctx.pal.label, sp };
+}
+export function labelWidth(text, ctx, size = 7.6) {
+  return ctx.measure(ctx.bp ? 'cond' : 'semibold', size, String(text).toUpperCase(), ctx.bp ? 1.25 : 0.5);
 }
 
 // The widest answer of an exercise decides its gap width.
@@ -261,9 +326,9 @@ function gapWidth(ex, ctx, width) {
   for (const item of all) {
     for (const t of item.tokens || []) {
       if (t.t !== 'gap') continue;
-      for (const a of t.answers) widest = Math.max(widest, ctx.measure('hand', SIZE.hand, t.firstLetter ? a.slice(1) : a));
+      for (const a of t.answers) widest = Math.max(widest, ctx.measure('hand', ctx.handSize, t.firstLetter ? a.slice(1) : a));
     }
-    if (ex.type === 'answer' && item.answer) widest = Math.max(widest, ctx.measure('hand', SIZE.hand, item.answer));
+    if (ex.type === 'answer' && item.answer) widest = Math.max(widest, ctx.measure('hand', ctx.handSize, item.answer));
   }
   return Math.min(Math.max(widest + 9, 24 * MM), width * 0.6);
 }
@@ -271,6 +336,22 @@ function gapWidth(ex, ctx, width) {
 function headerBlock(ex, n, ctx) {
   const { left, right } = ctx;
   const ops = [];
+  if (ctx.bp) {
+    const label = exerciseLabel(n, ctx);
+    const size = SIZE.instruction + 0.5;
+    const lw = ctx.measure('head', size, label);
+    ops.push({ op: 'text', x: left, y: 11.5, text: label, font: 'head', size, color: ctx.pal.accent });
+    let marksW = 0;
+    if (ctx.options.marks) {
+      const marks = `/ ${exerciseMarks(ex)}`;
+      marksW = ctx.measure('regular', SIZE.small, marks) + 4 * MM;
+      ops.push({ op: 'text', x: right - ctx.measure('regular', SIZE.small, marks), y: 11.5, text: marks, font: 'regular', size: SIZE.small, color: ctx.pal.grey });
+    }
+    const x = left + Math.max(lw + 1.8 * MM, 9 * MM);
+    const flow = flowBlock(plainTokensWithMarkup(ex.instruction), x, right - marksW - x, ctx, { font: 'head', boldFont: 'head', size, step: 15 });
+    ops.push(...flow.ops);
+    return block(flow.h + 2.5 * MM, ops, true);
+  }
   const r = 3.3 * MM;
   ops.push({ op: 'circle', cx: left + r, cy: r + 0.5, r, fill: ctx.pal.red });
   const label = String(n);
@@ -283,7 +364,7 @@ function headerBlock(ex, n, ctx) {
     ops.push({ op: 'text', x: right - ctx.measure('regular', SIZE.small, marks), y: 12.5, text: marks, font: 'regular', size: SIZE.small, color: ctx.pal.grey });
   }
   const x = left + 9 * MM;
-  const flow = flowBlock(plainTokens(ex.instruction, 'regular'), x, right - marksW - x, ctx, { font: 'bold', size: SIZE.instruction, step: 15 });
+  const flow = flowBlock(plainTokensWithMarkup(ex.instruction), x, right - marksW - x, ctx, { font: 'bold', size: SIZE.instruction, step: 15 });
   ops.push(...flow.ops);
   return block(Math.max(flow.h, 2 * r) + 3 * MM, ops, true);
 }
@@ -311,9 +392,9 @@ function wordBox(ex, ctx) {
     lx = at + ww;
   }
   const h = lines.length * 15 + 2 * 2.6 * MM;
-  const ops = [{ op: 'rect', x, y: 0, w: right - x, h, r: 2 * MM, fill: ctx.pal.soft }];
+  const ops = ctx.bp ? frameOps(x, 0, right - x, h, ctx) : [{ op: 'rect', x, y: 0, w: right - x, h, r: 2 * MM, fill: ctx.pal.soft }];
   lines.forEach((line, i) => line.forEach(p => ops.push({ op: 'text', x: x + pad + p.x, y: 2.6 * MM + 11 + i * 15, text: p.w, font: 'bold', size: SIZE.body, color: ctx.pal.navy })));
-  return block(h + 3.5 * MM, ops, true);
+  return block(h + (ctx.bp ? 5 : 3.5) * MM, ops, true);
 }
 
 function textPanel(ex, ctx) {
@@ -328,7 +409,8 @@ function textPanel(ex, ctx) {
     y += flow.h + 2;
   }
   const h = y + pad - 3;
-  return block(h + 3.5 * MM, [{ op: 'rect', x, y: 0, w: right - x, h, r: 2 * MM, fill: ctx.pal.panel }, ...ops], true);
+  const panel = ctx.bp ? frameOps(x, 0, right - x, h, ctx, { cross: false }) : [{ op: 'rect', x, y: 0, w: right - x, h, r: 2 * MM, fill: ctx.pal.panel }];
+  return block(h + 3.5 * MM, [...panel, ...ops], true);
 }
 
 function plainTokensWithMarkup(text) {
@@ -404,7 +486,7 @@ const LAYOUTS = {
     ops.push(...flow.ops);
     choices.forEach((c, i) => {
       const bx = right - boxesW + i * (boxW + 2 * MM) + 2 * MM;
-      ops.push({ op: 'rect', x: bx, y: 1.2, w: boxW, h: 13.5, r: 1.2 * MM, stroke: ctx.pal.line, sw: 0.8 });
+      ops.push({ op: 'rect', x: bx, y: 1.2, w: boxW, h: 13.5, r: ctx.bp ? 0 : 1.2 * MM, stroke: ctx.pal.line, sw: ctx.bp ? 0.6 : 0.8 });
       const cw = ctx.measure('bold', SIZE.small + 0.5, c);
       ops.push({ op: 'text', x: bx + (boxW - cw) / 2, y: 11.2, text: c, font: 'bold', size: SIZE.small + 0.5, color: ctx.pal.navy });
       if (show && item.answer === c) ops.push({ op: 'oval', x: bx - 2, y: -0.8, w: boxW + 4, h: 17.5, color: ctx.pal.hand, sw: 1.3 });
@@ -440,6 +522,61 @@ const LAYOUTS = {
     const lines = writeLines(ex.lines ?? 1, x, right, flow.h - 3 * MM, ctx, show ? item.answer : '');
     ops.push(...lines.ops);
     return block(flow.h - 3 * MM + lines.h + 3 * MM, ops);
+  },
+
+  // Tick the correct sentence: a) [ ] … b) [ ] …, on one line when they fit.
+  tick(ex, ctx, item, n, show) {
+    const { left, right } = ctx;
+    const x = left + 15 * MM;
+    const ops = [];
+    numberOp(ops, n, left + 12 * MM, 11.5, ctx);
+    const box = 3.4 * MM;
+    const parts = item.shown.map((o, i) => {
+      const letter = `${'abcdef'[i]})`;
+      const lw = ctx.measure('regular', SIZE.body, letter) + 1.5 * MM;
+      const f = flowBlock(o.tokens, 0, 1e6, ctx, {});
+      let tw = 0;
+      for (const op of f.ops) if (op.op === 'text') tw = Math.max(tw, op.x + ctx.measure(op.font, op.size, op.text));
+      return { o, letter, lw, tw, w: lw + box + 2 * MM + tw };
+    });
+    const inRow = parts.reduce((s2, p) => s2 + p.w, 0) + 7 * MM * (parts.length - 1) <= right - x;
+    let px = x;
+    let py = 0;
+    for (const p of parts) {
+      ops.push({ op: 'text', x: px, y: py + 11.5, text: p.letter, font: 'regular', size: SIZE.body, color: ctx.pal.ink });
+      const bx = px + p.lw;
+      ops.push({ op: 'rect', x: bx, y: py + 2.2, w: box, h: box, r: ctx.bp ? 0 : 0.6 * MM, stroke: ctx.pal.line, sw: 0.7 });
+      if ((show || n === 0) && p.o.right) ops.push(tickOps(bx + 0.8, py + 2.6, ctx));
+      const tx = bx + box + 2 * MM;
+      const f = flowBlock(p.o.tokens, tx, right - tx, ctx, {});
+      ops.push(...moved(f.ops, py));
+      if (inRow) px = tx + p.tw + 7 * MM;
+      else py += f.h;
+    }
+    return block((inRow ? STEP : py) + 1.2 * MM, ops);
+  },
+
+  // Is the sentence right? A write-on line after it (or under it) for the correction.
+  correct(ex, ctx, item, n, show) {
+    const { left, right } = ctx;
+    const x = left + 15 * MM;
+    const ops = [];
+    numberOp(ops, n, left + 12 * MM, 11.5, ctx);
+    const flow = flowBlock(item.tokens, x, right - x, ctx, {});
+    ops.push(...flow.ops);
+    const lastY = 11.5 + (flow.lines - 1) * STEP;
+    let end = x;
+    for (const o of flow.ops) if (o.op === 'text' && Math.abs(o.y - lastY) < 0.1) end = Math.max(end, o.x + ctx.measure(o.font, o.size, o.text));
+    let lineX = end + 2.5 * MM;
+    let lineY = lastY;
+    let h = flow.h;
+    if (right - lineX < 50 * MM) { lineX = x; lineY = lastY + 8 * MM; h = flow.h + 8 * MM - 3 * MM; }
+    ops.push({ op: 'dots', x1: lineX, x2: right, y: lineY + 2.2, color: ctx.pal.dots });
+    if (show || n === 0) {
+      if (item.ok) ops.push(tickOps(lineX + 2, lineY - 8.5, ctx));
+      else handText(ops, item.answer, lineX + 2, lineY - 0.8, right - lineX - 4, ctx);
+    }
+    return block(h + 1.2 * MM, ops);
   },
 
   answer(ex, ctx, item, n, show) {
@@ -505,9 +642,9 @@ function matchBlocks(ex, ctx, show) {
     const label = String(p.n);
     const lw = ctx.measure('bold', SIZE.body, label);
     if (bx + lw + 12 * MM > right) { bx = x1; y += 9 * MM; }
-    ops.push({ op: 'text', x: bx, y: y + 11, text: label, font: 'bold', size: SIZE.body, color: p.n === 0 ? ctx.pal.red : ctx.pal.ink });
+    ops.push({ op: 'text', x: bx, y: y + 11, text: label, font: ctx.bp ? 'regular' : 'bold', size: SIZE.body, color: p.n === 0 ? ctx.pal.red : ctx.pal.ink });
     const boxX = bx + lw + 1.5 * MM;
-    ops.push({ op: 'rect', x: boxX, y: 0.5 + y, w: 7.5 * MM, h: 15, r: 1.2 * MM, stroke: ctx.pal.line, sw: 0.8 });
+    ops.push({ op: 'rect', x: boxX, y: 0.5 + y, w: 7.5 * MM, h: 15, r: ctx.bp ? 0 : 1.2 * MM, stroke: ctx.pal.line, sw: ctx.bp ? 0.6 : 0.8 });
     if (show || p.n === 0) handText(ops, p.item.key[0], boxX + 2.3 * MM, y + 12, 6 * MM, ctx);
     bx = boxX + 7.5 * MM + 7 * MM;
   }
@@ -523,7 +660,7 @@ function anagramBlocks(ex, ctx, show) {
   const x0 = left + 9 * MM;
   const colW = (right - x0) / 2;
   const jumbleW = Math.max(...all.map(a => ctx.measure('bold', SIZE.body, a.item.jumbled))) + 5 * MM;
-  const answerW = Math.max(...all.map(a => ctx.measure('hand', SIZE.hand, a.item.answer))) + 8;
+  const answerW = Math.max(...all.map(a => ctx.measure('hand', ctx.handSize, a.item.answer))) + 8;
   const gapW = Math.min(Math.max(answerW, 25 * MM), colW - jumbleW - 9 * MM);
   const twoCols = jumbleW + gapW + 9 * MM <= colW;
   const blocks = [];
@@ -554,7 +691,7 @@ function crosswordBlocks(ex, ctx, show) {
   const x0 = left + 9 * MM;
   const width = right - x0;
   const ops = [];
-  const shade = ctx.options.colour === 'bw' ? '#dddddd' : '#f6d9d5';
+  const shade = ctx.pal.shade;
   const maxCell = 8.5 * MM;
   const letterIn = (cx, cy, cell, letter) => {
     const size = Math.min(SIZE.hand + 1, cell * 0.95);
@@ -665,6 +802,22 @@ function prepareExercise(ex, ctx) {
   ctx.rootW = Math.max(0, ...ex.items.concat(ex.example ? [ex.example] : []).map(it => it.root ? ctx.measure('bold', SIZE.body, it.root) : 0));
   ctx.notGiven = ex.items.some(it => it.answer === 'NG') || /not given|\bNG\b/i.test(ex.instruction);
   ctx.longAnswers = ex.type === 'answer' && (ex.lines > 0 || ex.items.some(it => (it.answer || '').length > 32) || ex.items.some(it => !it.answer));
+  if (ex.type === 'tick') {
+    // The options in a new order, so the right one is not always a); the key letter follows.
+    for (const item of ex.items.concat(ex.example ? [ex.example] : [])) {
+      item.shown = shuffle(item.options, ctx.rnd);
+      item.key = ['abcdef'[item.shown.findIndex(o => o.right)] || '?'];
+    }
+  }
+  if (ex.type === 'cloze') {
+    let widest = 0;
+    let n = 0;
+    for (const para of ex.paragraphs || []) for (const t of para) if (t.t === 'gap') {
+      t.number = ++n;
+      for (const a of t.answers) widest = Math.max(widest, ctx.measure('hand', ctx.handSize, a));
+    }
+    ctx.gapW = Math.min(Math.max(widest + 9, 20 * MM), 48 * MM);
+  }
   if (ex.type === 'order') {
     for (const item of ex.items.concat(ex.example ? [ex.example] : [])) {
       item.shuffled = shuffleAway(item.chunks, ctx.rnd, (a) => a.join(' ').toLowerCase() === item.answer.toLowerCase().replace(/[.?!]$/, ''));
@@ -678,32 +831,146 @@ function exerciseBlocks(ex, n, ctx, show) {
   ctx.rnd = random(ctx.options.seed * 1000 + n);
   prepareExercise(ex, ctx);
   const blocks = [headerBlock(ex, n, ctx)];
-  if (ex.type === 'gapbox') blocks.push(wordBox(ex, ctx));
-  if (ex.text) blocks.push(textPanel(ex, ctx));
+  if (ex.type === 'gapbox' || (ex.type === 'cloze' && ex.words && ex.words.length)) blocks.push(wordBox(ex, ctx));
+  if (ex.text && ex.type !== 'cloze') blocks.push(textPanel(ex, ctx));
   if (ex.type === 'match') blocks.push(...matchBlocks(ex, ctx, show));
   else if (ex.type === 'anagram') blocks.push(...anagramBlocks(ex, ctx, show));
   else if (ex.type === 'crossword') blocks.push(...crosswordBlocks(ex, ctx, show));
+  else if (ex.type === 'cloze') blocks.push(...clozeBlocks(ex, ctx, show));
   else {
     const lay = LAYOUTS[ex.type];
-    if (ex.example) blocks.push(lay(ex, ctx, ex.example, 0, true));
-    ex.items.forEach((item, i) => blocks.push(lay(ex, ctx, item, i + 1, show)));
+    const columns = columnBlocks(ex, ctx, show, lay);
+    if (columns) blocks.push(...columns);
+    else {
+      if (ex.example) blocks.push(lay(ex, ctx, ex.example, 0, true));
+      ex.items.forEach((item, i) => blocks.push(lay(ex, ctx, item, i + 1, show)));
+    }
   }
   // The header blocks keep with the first item; an example also keeps with the item after it.
   const firstContent = blocks.findIndex(b => !b.keepNext);
-  if (firstContent > 0 && ex.example && !['match', 'anagram', 'crossword'].includes(ex.type) && blocks[firstContent + 1]) blocks[firstContent].keepNext = true;
+  if (firstContent > 0 && ex.example && !['match', 'anagram', 'crossword', 'cloze'].includes(ex.type) && !ex.inColumns && blocks[firstContent + 1]) blocks[firstContent].keepNext = true;
   return blocks;
 }
 
+// Short items in two columns (1–5 on the left, 6–10 on the right), as in a coursebook: in the
+// blueprint look when every item fits on one line of half the page, or with "columns: 2".
+const COLUMN_TYPES = ['gapbox', 'verbs', 'letter', 'choose', 'wordform'];
+function columnBlocks(ex, ctx, show, lay) {
+  ex.inColumns = false;
+  if (!COLUMN_TYPES.includes(ex.type) || ex.columns === 1 || !(ctx.bp || ex.columns === 2)) return null;
+  const all = (ex.example ? [{ item: ex.example, n: 0, show: true }] : []).concat(ex.items.map((item, i) => ({ item, n: i + 1, show })));
+  if (all.length < 4) return null;
+  const mid = ctx.left + (ctx.right - ctx.left) / 2;
+  const sides = [{ ...ctx, right: mid - 4 * MM }, { ...ctx, left: mid - 2 * MM }];
+  const colW = sides[0].right - sides[0].left - 15 * MM;
+  for (const c of sides) c.gapW = Math.min(ctx.gapW, Math.max(20 * MM, colW * 0.42));
+  const single = STEP + 1.2 * MM + 0.01;
+  const half = Math.ceil(all.length / 2);
+  const placed = all.map((a, i) => lay(ex, sides[i < half ? 0 : 1], a.item, a.n, a.show));
+  if (placed.some(b => b.h > single)) return null;
+  ex.inColumns = true;
+  const rows = [];
+  for (let r = 0; r < half; r++) {
+    const left = placed[r];
+    const right = placed[r + half];
+    rows.push(block(Math.max(left.h, right ? right.h : 0), [...left.ops, ...(right ? right.ops : [])]));
+  }
+  return rows;
+}
+
+// A text with numbered gaps (open cloze), paragraph by paragraph, with room to write.
+function clozeBlocks(ex, ctx, show) {
+  const { left, right } = ctx;
+  const x = left + (ctx.bp ? 0 : 9 * MM);
+  const blocks = [];
+  for (const para of ex.paragraphs || []) {
+    const f = flowBlock(para, x, right - x, ctx, { answers: show, step: 21 });
+    blocks.push(block(f.h + 1.5 * MM, moved(f.ops, 2)));
+  }
+  return blocks;
+}
+
+function tickOps(x, y, ctx) {
+  return { op: 'path', x, y, s: 1, d: 'M 1.2 5.2 L 4 8.4 L 10 0.6', stroke: ctx.pal.hand, sw: 1.4, fill: null };
+}
+
 // ---------------------------------------------------------------- pages
+// A line of text with mark-up (**bold**, ==accent==) on one line, made smaller to fit `width`.
+export function richLine(ops, text, x, y, ctx, { font = 'head', size = 22, min = 13, width = 1e9, color = null } = {}) {
+  const tokens = parseInline(text).tokens.filter(t => t.t === 'text');
+  const plain = tokens.map(t => t.text).join('');
+  const fitted = fitSize(ctx, font, size, plain, width, min);
+  let cx = x;
+  for (const t of tokens) {
+    const f = t.style === 'italic' ? 'italic' : font;
+    const c = t.style === 'accent' ? ctx.pal.accent : (color || ctx.pal.ink);
+    const shown = pretty(t.text);
+    ops.push({ op: 'text', x: cx, y, text: shown, font: f, size: fitted, color: c });
+    cx += ctx.measure(f, fitted, shown);
+  }
+  return cx - x;
+}
+// Mark-up taken out (for the Classic band and the footer).
+export function plainOf(text) {
+  return parseInline(text).tokens.filter(t => t.t === 'text').map(t => t.text).join('');
+}
+
+// The blueprint header: a small label line, the title, a subtitle, two lines at the right, a rule.
+function bpHeader(page, ctx, { label = '', title = '', subtitle = '', rightLines = [], titleSize = 22 }) {
+  const { left, right, top } = ctx;
+  let y = top * MM + 6 * MM;
+  const ops = [];
+  if (label) ops.push(labelOp(label, left, y, ctx));
+  const rightW = Math.max(0, ...rightLines.map(t => labelWidth(t, ctx)));
+  y += 9.5 * MM;
+  richLine(ops, title, left, y, ctx, { font: 'head', size: titleSize, width: right - left - rightW - 6 * MM });
+  rightLines.forEach((t, i) => ops.push(labelOp(t, right, y - 6.5 * MM + i * 4 * MM, ctx, { align: 'right', color: ctx.pal.grey })));
+  if (subtitle) {
+    y += 6 * MM;
+    const f = flowBlock(plainTokensWithMarkup(subtitle), left, right - left - rightW - 6 * MM, ctx, { size: 10.5, color: ctx.pal.grey, step: 14 });
+    ops.push(...moved(f.ops, y - 11.5));
+    y += f.h - 14;
+  }
+  y += 4 * MM;
+  ops.push({ op: 'line', x1: left, y1: y, x2: right, y2: y, w: 0.9, color: ctx.pal.ink });
+  for (const o of ops) page.add(o);
+  return y;
+}
+
+function sheetLabel(sheet, ctx, kind) {
+  const handout = ctx.handout ? `Handout ${ctx.handout}` : '';
+  if (kind === 'reference') return sheet.label || [sheet.subtitle, 'Grammar reference', handout].filter(Boolean).join(' · ');
+  if (kind === 'key') return [sheet.subtitle, 'Answer key'].filter(Boolean).join(' · ');
+  const badge = ctx.version === 'teacher' ? 'Teacher copy' : ctx.options.badge || 'Worksheet';
+  return [sheet.subtitle, handout, badge].filter(Boolean).join(' · ');
+}
+
+// The top of a first page, in either look. kind: 'sheet' | 'reference' | 'exercises' | 'key'.
+function pageTop(page, sheet, ctx, kind) {
+  if (!ctx.bp) {
+    const y = band(page, sheet, kind === 'key' ? { ...ctx, version: 'key' } : ctx);
+    if ((kind === 'sheet' || kind === 'exercises') && ctx.options.nameLine) { nameLine(page, y + 8 * MM, ctx); return y + 13 * MM; }
+    return y + 7 * MM;
+  }
+  const marks = ctx.options.marks && kind !== 'key' && kind !== 'reference' && totalMarks(sheet) ? `${totalMarks(sheet)} marks` : '';
+  if (kind === 'exercises') {
+    const right = [ctx.handout ? `Handout ${ctx.handout}` : '', sheet.subtitle].filter(Boolean).join(' · ');
+    return bpHeader(page, ctx, { title: 'Exercises', rightLines: [right, marks].filter(Boolean), titleSize: 20 }) + 6 * MM;
+  }
+  const rightLines = [sheet.level, kind === 'reference' ? '' : marks].filter(Boolean);
+  return bpHeader(page, ctx, { label: sheetLabel(sheet, ctx, kind), title: sheet.title, subtitle: kind === 'key' ? '' : sheet.subline, rightLines }) + 7 * MM;
+}
+
 function band(page, sheet, ctx) {
   const { left, right, top } = ctx;
   const y0 = top * MM;
   const h = 23 * MM;
   page.add({ op: 'rect', x: left, y: y0, w: right - left, h, r: 3 * MM, fill: ctx.pal.navy });
-  const titleSize = fitSize(ctx, 'bold', SIZE.title, sheet.title, right - left - 50 * MM, 14);
-  page.add({ op: 'text', x: left + 6 * MM, y: y0 + 10.5 * MM, text: sheet.title, font: 'bold', size: titleSize, color: ctx.pal.white });
+  const title = plainOf(sheet.title);
+  const titleSize = fitSize(ctx, 'bold', SIZE.title, title, right - left - 50 * MM, 14);
+  page.add({ op: 'text', x: left + 6 * MM, y: y0 + 10.5 * MM, text: pretty(title), font: 'bold', size: titleSize, color: ctx.pal.white });
   const parts = [sheet.level, sheet.subtitle].filter(Boolean);
-  if (ctx.options.marks && ctx.version !== 'key') parts.push(`${totalMarks(sheet)} marks`);
+  if (ctx.options.marks && ctx.version !== 'key' && totalMarks(sheet)) parts.push(`${totalMarks(sheet)} marks`);
   const sub = parts.join('  ·  ');
   if (sub) page.add({ op: 'text', x: left + 6 * MM, y: y0 + 17.5 * MM, text: sub, font: 'regular', size: SIZE.subtitle, color: ctx.pal.bandText });
   const badge = (ctx.version === 'key' ? 'Answer key' : ctx.version === 'teacher' ? 'Teacher copy' : ctx.options.badge || 'Worksheet').toUpperCase();
@@ -775,11 +1042,15 @@ function keyBlocks(ex, n, ctx) {
   const blocks = [];
   const ops = [];
   const r = 2.6 * MM;
-  ops.push({ op: 'circle', cx: left + r, cy: r + 0.5, r, fill: ctx.pal.red });
-  const lw = ctx.measure('bold', 9, String(n));
-  ops.push({ op: 'text', x: left + r - lw / 2, y: r + 3.6, text: String(n), font: 'bold', size: 9, color: ctx.pal.white });
+  if (ctx.bp) {
+    ops.push({ op: 'text', x: left, y: 10, text: exerciseLabel(n, ctx), font: 'head', size: 10.5, color: ctx.pal.accent });
+  } else {
+    ops.push({ op: 'circle', cx: left + r, cy: r + 0.5, r, fill: ctx.pal.red });
+    const lw = ctx.measure('bold', 9, String(n));
+    ops.push({ op: 'text', x: left + r - lw / 2, y: r + 3.6, text: String(n), font: 'bold', size: 9, color: ctx.pal.white });
+  }
   const type = typeById(ex.type);
-  const head = `${type ? type.name : ex.type}: ${ex.instruction}`;
+  const head = `${type ? type.name : ex.type}: ${plainOf(ex.instruction)}`;
   const size = fitSize(ctx, 'semibold', 10, head, right - left - 9 * MM, 7.5);
   ops.push({ op: 'text', x: left + 7.5 * MM, y: 10, text: head, font: 'semibold', size, color: ctx.pal.grey });
   blocks.push(block(6.5 * MM, ops, true));
@@ -816,41 +1087,48 @@ function keyBlocks(ex, n, ctx) {
 
 // ---------------------------------------------------------------- the whole sheet
 export function layoutWorksheet(sheet, options = {}) {
-  const opts = { version: 'student+key', colour: 'colour', edges: 'full', nameLine: true, marks: true, badge: 'Worksheet', seed: 1, ...options };
+  const opts = { look: 'classic', version: 'student+key', colour: 'colour', edges: 'full', nameLine: true, marks: true, badge: 'Worksheet', handout: '', seed: 1, ...options };
   if (typeof opts.measure !== 'function') throw new Error('layoutWorksheet needs a measure function');
   const e = EDGES[opts.edges] || EDGES.full;
+  const bp = opts.look === 'blueprint';
+  const fontMap = LOOK_FONTS[bp ? 'blueprint' : 'classic'];
+  const font = f => fontMap[f] || f;
+  const baseMeasure = opts.measure;
+  const baseCovers = opts.covers || (() => true);
   const ctx = {
-    options: opts, version: opts.version, measure: opts.measure, covers: opts.covers || (() => true), pal: PALETTES[opts.colour] || PALETTES.colour,
+    options: opts, version: opts.version, bp,
+    measure: (f, size, text, sp = 0) => baseMeasure(font(f), size, text) + (sp ? sp * Math.max(0, [...String(text)].length - 1) : 0),
+    covers: (f, text) => baseCovers(font(f), text),
+    pal: bp ? PALETTES.blueprint : (PALETTES[opts.colour] || PALETTES.colour),
+    handSize: bp ? SIZE.body + 0.5 : SIZE.hand,
+    handout: String(opts.handout || sheet.handout || '').trim().slice(0, 2).toUpperCase(),
     left: e.left * MM, right: PAGE_W - e.right * MM, top: e.top, bottom: e.bottom * MM,
+    kit: { MM, SIZE, STEP, block, moved, flowBlock, plainTokensWithMarkup, frameOps, labelOp, labelWidth },
   };
   const exercises = printedExercises(sheet);
+  const sections = referenceSections(sheet);
   const pages = [];
   const studentWanted = opts.version !== 'key';
-  const keyWanted = opts.version === 'student+key' || opts.version === 'key';
+  const keyWanted = (opts.version === 'student+key' || opts.version === 'key') && exercises.length > 0;
+  // Lay out blocks on pages; the first page starts with the top of its kind.
+  const run = (blocks, kind) => {
+    const first = new Page();
+    const top = pageTop(first, sheet, ctx, kind);
+    let used = false;
+    return paginate(blocks, ctx, top, () => {
+      if (!used) { used = true; return first; }
+      return new Page();
+    });
+  };
   let studentPages = 0;
   if (studentWanted) {
     const show = opts.version === 'teacher';
-    // Work on copies: the layout writes shuffle results onto items.
-    const blocks = exercises.map((ex, i) => exerciseBlocks(ex, i + 1, ctx, show));
-    let first = true;
-    const start = () => {
-      const p = new Page();
-      if (first) {
-        let y = band(p, sheet, ctx);
-        if (opts.nameLine) { nameLine(p, y + 8 * MM, ctx); y += 13 * MM; } else y += 7 * MM;
-        p.firstTop = y;
-        first = false;
-      }
-      return p;
-    };
-    const firstPage = start();
-    let used = false;
-    const made = paginate(blocks, ctx, firstPage.firstTop, () => {
-      if (!used) { used = true; return firstPage; }
-      return start();
-    });
-    pages.push(...made);
-    studentPages = made.length;
+    if (sections.length) pages.push(...run(referenceBlocks(sections, ctx), 'reference'));
+    if (exercises.length) {
+      const blocks = exercises.map((ex, i) => exerciseBlocks(ex, i + 1, ctx, show));
+      pages.push(...run(blocks, sections.length ? 'exercises' : 'sheet'));
+    }
+    studentPages = pages.length;
   } else {
     // The key alone still needs the shuffles (match letters) the student sheet would have.
     exercises.forEach((ex, i) => exerciseBlocks(ex, i + 1, ctx, false));
@@ -858,34 +1136,45 @@ export function layoutWorksheet(sheet, options = {}) {
   let keyStart = null;
   if (keyWanted) {
     keyStart = pages.length;
-    let first = true;
-    const keyCtx = { ...ctx, version: 'key' };
-    const start = () => {
-      const p = new Page();
-      if (first) { p.firstTop = band(p, sheet, keyCtx) + 7 * MM; first = false; }
-      return p;
-    };
-    const firstPage = start();
-    let used = false;
-    const blocks = exercises.map((ex, i) => keyBlocks(ex, i + 1, ctx));
-    const made = paginate(blocks, ctx, firstPage.firstTop, () => {
-      if (!used) { used = true; return firstPage; }
-      return start();
-    });
-    pages.push(...made);
+    pages.push(...run(exercises.map((ex, i) => keyBlocks(ex, i + 1, ctx)), 'key'));
   }
   // Footers
   const total = pages.length;
+  const title = plainOf(sheet.title);
   pages.forEach((p, i) => {
     const y = e.footer * MM;
+    const isKey = keyStart !== null && i >= keyStart;
+    if (bp) {
+      p.add({ op: 'line', x1: ctx.left, y1: y - 4 * MM, x2: ctx.right, y2: y - 4 * MM, w: 0.5, color: ctx.pal.faint });
+      const name = ctx.handout ? `Handout ${ctx.handout}` : title;
+      let rightText = `${isKey ? 'Answer key' : name} · page ${i + 1} of ${total}`;
+      const size = fitSize(ctx, 'headM', 9, rightText, (ctx.right - ctx.left) * 0.4, 7);
+      const rw = ctx.measure('headM', size, rightText);
+      p.add({ op: 'text', x: ctx.right - rw, y, text: rightText, font: 'headM', size, color: ctx.pal.grey });
+      if (!isKey && opts.nameLine && opts.version !== 'teacher') {
+        const nameW = ctx.measure('headM', 9, 'Name:');
+        p.add({ op: 'text', x: ctx.left, y, text: 'Name:', font: 'headM', size: 9, color: ctx.pal.grey });
+        const classX = ctx.right - rw - 52 * MM;
+        p.add({ op: 'dots', x1: ctx.left + nameW + 2 * MM, x2: classX - 8 * MM, y: y + 1, color: ctx.pal.dots });
+        const classW = ctx.measure('headM', 9, 'Class:');
+        p.add({ op: 'text', x: classX, y, text: 'Class:', font: 'headM', size: 9, color: ctx.pal.grey });
+        p.add({ op: 'dots', x1: classX + classW + 2 * MM, x2: ctx.right - rw - 6 * MM, y: y + 1, color: ctx.pal.dots });
+      } else {
+        const leftText = [title, sheet.level].filter(Boolean).join('  ·  ');
+        p.add({ op: 'text', x: ctx.left, y, text: leftText, font: 'headM', size: fitSize(ctx, 'headM', 9, leftText, (ctx.right - ctx.left) * 0.5, 7), color: ctx.pal.grey });
+      }
+      return;
+    }
     p.add({ op: 'line', x1: ctx.left, y1: y - 3.2 * MM, x2: ctx.right, y2: y - 3.2 * MM, w: 0.4, color: '#d0d0d0' });
-    const leftText = [sheet.title, sheet.level].filter(Boolean).join('  ·  ');
+    const leftText = [title, sheet.level].filter(Boolean).join('  ·  ');
     p.add({ op: 'text', x: ctx.left, y, text: leftText, font: 'regular', size: 8, color: ctx.pal.grey });
     let rightText = `Page ${i + 1} of ${total}`;
     if (keyStart !== null && studentPages && i < keyStart) rightText = `Answers on page ${keyStart + 1}  ·  ${rightText}`;
     p.add({ op: 'text', x: ctx.right - ctx.measure('regular', 8, rightText), y, text: rightText, font: 'regular', size: 8, color: ctx.pal.grey });
   });
-  return { pages: pages.map(p => ({ ops: p.ops })), studentPages, keyStart, title: sheet.title };
+  // The logical fonts become the look's font files.
+  for (const p of pages) for (const o of p.ops) if (o.op === 'text') o.font = font(o.font);
+  return { pages: pages.map(p => ({ ops: p.ops })), studentPages, keyStart, title, look: bp ? 'blueprint' : 'classic' };
 }
 
 // Whether a fontkit font has every character of a text.
@@ -917,4 +1206,10 @@ export const FONT_FILES = {
   semibold: 'fonts/SourceSans3-Semibold.ttf',
   italic: 'fonts/SourceSans3-It.ttf',
   hand: 'fonts/Caveat.ttf',
+  bpRegular: 'fonts/Barlow-Regular.ttf',
+  bpSemibold: 'fonts/Barlow-SemiBold.ttf',
+  bpItalic: 'fonts/Barlow-Italic.ttf',
+  bpHead: 'fonts/BarlowSemiCondensed-SemiBold.ttf',
+  bpHeadMedium: 'fonts/BarlowSemiCondensed-Medium.ttf',
+  bpCond: 'fonts/BarlowCondensed-Regular.ttf',
 };

@@ -10,7 +10,7 @@ export const DEFAULT_STATE = {
   picked: [],                 // [{ id, type, count, settings, words }]
   ask: { title: '', level: 'B1', target: '', topic: '', source: 'nothing', sourceText: '', variety: 'British' },
   file: { name: '', text: '' },
-  print: { version: 'student+key', colour: 'colour', edges: 'full', nameLine: true, marks: true, badge: 'Worksheet', seed: 1 },
+  print: { version: 'student+key', look: 'blueprint', colour: 'colour', edges: 'full', handout: '', nameLine: true, marks: true, badge: 'Worksheet', seed: 1 },
   tab: 'pick',
 };
 

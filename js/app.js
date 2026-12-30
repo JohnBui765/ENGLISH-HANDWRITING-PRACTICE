@@ -2,8 +2,8 @@
 // worksheet tray. Browser only. Builds the DOM with h() (no HTML strings with data).
 
 import { APP_NAME } from './config.js';
-import { TYPES, GROUPS, typeById } from './types.js';
-import { readWorksheet, printedExercises, totalMarks, exerciseMarks } from './format.js';
+import { TYPES, GROUPS, typeById, blockName } from './types.js';
+import { readWorksheet, printedExercises, totalMarks, exerciseMarks, hasPrintable } from './format.js';
 import { layoutWorksheet } from './layout.js';
 import { buildPrompt, fixPrompt, LEVELS, suggestedInstruction, targetWords } from './prompt.js';
 import { loadState, saveState, copyText, saveFile, safeFileName } from './store.js';
@@ -77,12 +77,12 @@ function renderCards() {
     const card = h('article', { class: n ? 'card picked-card' : 'card' },
       h('button', { class: 'card-open', 'aria-label': `See a sample of ${type.name}`, onclick: () => openPreview(type.id) }, canvas),
       h('div', { class: 'card-foot' },
-        h('div', {}, h('h3', { text: type.name }), h('p', { class: 'hint', text: `${GROUPS.find(g => g.id === type.group).name} · ${type.count} items · answer key` })),
+        h('div', {}, h('h3', { text: type.name }), h('p', { class: 'hint', text: type.reference ? `${type.count} rules · printed before the exercises` : `${GROUPS.find(g => g.id === type.group).name} · ${type.count} ${type.id === 'cloze' ? 'gaps' : 'items'} · answer key` })),
         h('button', { class: n ? 'add on' : 'add', 'aria-label': n ? `${type.name} is on your worksheet: add another` : `Add ${type.name}`,
           text: n ? `✓ ${n > 1 ? n : ''}`.trim() : '+', onclick: () => addType(type.id) })));
     if (fonts) {
       const s = sampleSheet(type.id);
-      const layout = layoutFor(s, { version: 'student', nameLine: false, marks: false, colour: 'colour', edges: 'full' });
+      const layout = layoutFor(s, { version: 'student', nameLine: false, marks: false, colour: 'colour', edges: 'full', handout: '' });
       const width = Math.min(300, box.clientWidth ? Math.floor(box.clientWidth / Math.max(1, Math.floor(box.clientWidth / 260))) - 24 : 260);
       paintPage(canvas, layout.pages[0], width, 0.36);
     }
@@ -117,7 +117,7 @@ function pickedRow(p, i, compact) {
   };
   return h('li', {},
     h('span', { class: 'name', text: type.name }),
-    h('label', { class: 'count' }, count, ' items'),
+    h('label', { class: 'count' }, count, ` ${type.unit || (type.id === 'cloze' ? 'gaps' : 'items')}`),
     h('button', { class: 'icon', 'aria-label': 'Move up', text: '↑', onclick: () => move(-1) }),
     h('button', { class: 'icon', 'aria-label': 'Move down', text: '↓', onclick: () => move(1) }),
     h('button', { class: 'icon', 'aria-label': `Remove ${type.name}`, text: '✕', onclick: () => { state.picked.splice(i, 1); save(); renderTray(); renderAsk(); renderCards(); } }));
@@ -131,7 +131,7 @@ function openPreview(typeId) {
   const type = typeById(typeId);
   for (const s of type.settings) previewSettings[s.key] = s.value;
   $('preview-title').textContent = type.name;
-  const sample = (texts.samples[typeId] || '').split('\n').filter(l => /^\s*(@|words:|text:|example:|1\.|2\.|extra:)/.test(l)).slice(0, 5)
+  const sample = (texts.samples[typeId] || '').split('\n').filter(l => /^\s*(@|words:|text:|example:|1\.|2\.|extra:|box:|- )/.test(l)).slice(0, type.reference ? 8 : 5)
     .map(l => (l.length > 90 ? l.slice(0, 88) + ' …' : l));
   $('preview-format').textContent = sample.join('\n');
   const settingsBox = $('preview-settings');
@@ -149,7 +149,7 @@ function paintPreview() {
   $('preview-answers').classList.toggle('on', previewAnswers);
   const box = $('preview-page');
   if (!fonts) return;
-  const layout = layoutFor(sampleSheet(previewType), { version: previewAnswers ? 'teacher' : 'student', nameLine: false, marks: false, colour: 'colour', edges: 'full' });
+  const layout = layoutFor(sampleSheet(previewType), { version: previewAnswers ? 'teacher' : 'student', nameLine: false, marks: false, colour: 'colour', edges: 'full', handout: '' });
   const canvas = h('canvas', { class: 'page' });
   box.replaceChildren(canvas);
   paintPage(canvas, layout.pages[0], Math.min(560, (box.clientWidth || 340)), 0.62);
@@ -178,9 +178,9 @@ function renderAsk() {
       h('input', { type: 'text', value: p.words || '', placeholder: 'e.g. comedy, thriller, horror', oninput: e => {
         p.words = e.target.value;
         const n = targetWords(p.words).length;
-        if (n) {
-          // The example uses one of the words too (match has no example line).
-          p.count = Math.max(1, Math.min(30, p.type === 'match' ? n : n - 1));
+        if (n && !typeById(p.type).reference) {
+          // The example uses one of the words too (match and cloze have no example line).
+          p.count = Math.max(1, Math.min(30, ['match', 'cloze'].includes(p.type) ? n : n - 1));
           const count = li.querySelector('.count input');
           if (count) count.value = p.count;
         }
@@ -234,17 +234,19 @@ function renderCheck() {
     return;
   }
   const printed = printedExercises(sheet);
+  const blocks = sheet.exercises.filter(ex => ex.ref && !ex.leftOut);
   const reds = sheet.problems.filter(p => p.level === 'red');
   const oranges = sheet.problems.filter(p => p.level === 'orange');
   const summary = h('div', { class: 'summary' },
     h('h2', { text: sheet.title }),
-    h('p', { text: [sheet.level, sheet.subtitle, `${printed.length} exercise(s)`, `${printed.reduce((n, ex) => n + ex.items.length, 0)} items`, `${totalMarks(sheet)} marks`].filter(Boolean).join(' · ') }),
+    h('p', { text: [sheet.level, sheet.subtitle, blocks.length ? 'a grammar reference page' : '', `${printed.length} exercise(s)`, `${printed.reduce((n, ex) => n + ex.items.length, 0)} items`, `${totalMarks(sheet)} marks`].filter(Boolean).join(' · ') }),
     h('p', { class: reds.length ? 'problem red' : oranges.length ? 'problem orange' : 'problem ok',
       text: reds.length ? `${reds.length} line(s) can't be printed (red) and ${oranges.length} to check (orange).`
         : oranges.length ? `Everything prints. ${oranges.length} thing(s) to check (orange).` : 'Everything reads well. Go to 4 · Print.' }));
   const list = h('ol', { class: 'exercises' }, ...sheet.exercises.map(ex => ex.unknown
     ? h('li', { class: 'left-out', text: `“${ex.unknown}”: not a type this app knows (left out)` })
-    : h('li', {}, h('strong', { text: typeById(ex.type).name }), ` · ${ex.items.length} items · ${exerciseMarks(ex)} marks`, h('br'), h('span', { class: 'hint', text: ex.instruction }))));
+    : ex.ref ? h('li', { class: ex.leftOut ? 'left-out' : null }, h('strong', { text: `Grammar page: ${blockName(ex.type)}` }), ex.leftOut ? ' (left out)' : '', h('br'), h('span', { class: 'hint', text: ex.instruction }))
+      : h('li', {}, h('strong', { text: typeById(ex.type).name }), ` · ${ex.items.length} ${ex.type === 'cloze' ? 'gaps' : 'items'} · ${exerciseMarks(ex)} marks`, h('br'), h('span', { class: 'hint', text: ex.instruction }))));
   const problems = sheet.problems.length ? h('ul', { class: 'problems' }, ...sheet.problems.map(p =>
     h('li', { class: `problem ${p.level}` }, p.line ? h('span', { class: 'line', text: `Line ${p.line}` }) : null, p.message))) : null;
   const actions = h('div', { class: 'actions' },
@@ -252,7 +254,7 @@ function renderCheck() {
       $('fix-fallback').hidden = true;
       copyText(fixPrompt(state.file.text, sheet.problems), $('fix-fallback'), () => { $('check-status').textContent = 'Copied. Paste it into the same AI chat, then paste the corrected file here and press Read.'; });
     } }) : null,
-    printed.length ? h('button', { class: 'primary', text: 'Next: Print', onclick: () => showTab('print') }) : null);
+    hasPrintable(sheet) ? h('button', { class: 'primary', text: 'Next: Print', onclick: () => showTab('print') }) : null);
   box.replaceChildren(summary, problems || '', list, actions, h('p', { id: 'check-status', class: 'status', role: 'status' }));
 }
 
@@ -260,6 +262,8 @@ function renderCheck() {
 function readPrintFields() {
   const p = state.print;
   p.version = $('print-version').value;
+  p.look = $('print-look').value;
+  p.handout = $('print-handout').value;
   p.colour = $('print-colour').value;
   p.edges = $('print-edges').value;
   p.badge = $('print-badge').value;
@@ -272,6 +276,9 @@ let currentLayout = null;
 function renderPrint() {
   const p = state.print;
   $('print-version').value = p.version;
+  $('print-look').value = p.look === 'classic' ? 'classic' : 'blueprint';
+  $('print-handout').value = p.handout || '';
+  $('print-colour-label').hidden = p.look !== 'classic';   // the blueprint look is black and grey only
   $('print-colour').value = p.colour;
   $('print-edges').value = p.edges;
   $('print-badge').value = p.badge;
@@ -279,7 +286,7 @@ function renderPrint() {
   $('print-marks').checked = p.marks;
   const pagesBox = $('pages');
   sheet = state.file.text.trim() ? readWorksheet(state.file.text) : null;
-  if (!sheet || sheet.refused || !printedExercises(sheet).length) {
+  if (!sheet || sheet.refused || !hasPrintable(sheet)) {
     currentLayout = null;
     pagesBox.replaceChildren();
     $('print-status').textContent = 'Nothing to print yet: paste the AI\'s answer on 3 · Check.';
@@ -289,6 +296,13 @@ function renderPrint() {
   if (!fonts) return;
   // Read again so every layout starts from the file (the layout notes shuffles on items).
   currentLayout = layoutWorksheet(sheet, { ...p, measure: fonts.measure, covers: fonts.covers });
+  if (!currentLayout.pages.length) {
+    pagesBox.replaceChildren();
+    $('print-status').textContent = 'This file has only a grammar page, so it has no answer key: choose Student pages.';
+    $('make-pdf').disabled = true;
+    currentLayout = null;
+    return;
+  }
   $('make-pdf').disabled = false;
   $('print-status').textContent = `${currentLayout.pages.length} page(s)${currentLayout.keyStart !== null && currentLayout.studentPages ? `; the answer key starts on page ${currentLayout.keyStart + 1}` : ''}.`;
   const width = Math.min(620, (pagesBox.clientWidth || 360) - 4);
@@ -367,8 +381,8 @@ function wire() {
   });
   $('try-sample').addEventListener('click', () => readFile(texts.samples.demo, 'Sample'));
   $('clear-file').addEventListener('click', () => { if (!state.file.text || confirm('Clear the pasted file?')) { sheet = null; readFile(''); } });
-  for (const id of ['print-version', 'print-colour', 'print-edges', 'print-badge', 'print-name', 'print-marks']) {
-    $(id).addEventListener('change', () => { readPrintFields(); $('save-pdf').hidden = true; renderPrint(); });
+  for (const id of ['print-version', 'print-look', 'print-handout', 'print-colour', 'print-edges', 'print-badge', 'print-name', 'print-marks']) {
+    $(id).addEventListener('change', () => { readPrintFields(); $('save-pdf').hidden = true; renderPrint(); if (id === 'print-look') renderCards(); });
   }
   $('shuffle').addEventListener('click', () => { state.print.seed = (state.print.seed % 9999) + 1; save(); $('save-pdf').hidden = true; renderPrint(); });
   $('make-pdf').addEventListener('click', onMakePdf);

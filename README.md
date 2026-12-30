@@ -23,10 +23,16 @@ it out with an answer key. It works offline once it has been opened, on iPhone a
    (15 mm). **Shuffle again** gives new orders for matching, anagrams and word order. **Make
    PDF**, then **Save PDF** (iPhone: the Share sheet, then Save to Files or Print).
 
-The 13 exercise types: gap fill with a word box, verb in brackets, word formation, first letter
-given, circle the correct word, multiple choice, true or false, match the two columns, put the
-words in order, make questions, answer the questions, anagrams, crossword (with a mystery word,
-or across and down: the AI writes only clues and answers, the app builds the grid). The file format is in
+The 16 exercise types: gap fill with a word box, verb in brackets, word formation, first letter
+given, complete the text, circle the correct word, multiple choice, tick the correct sentence,
+true or false, match the two columns, put the words in order, correct the mistakes, make
+questions, answer the questions, anagrams, crossword (with a mystery word, or across and down:
+the AI writes only clues and answers, the app builds the grid). And a **grammar reference page**:
+rules with the AI's simple line drawings, two boxes side by side, an "Ask yourself, in this
+order" table, a tip and "Watch out", printed before the exercises.
+
+Two looks, on 4 · Print: **Blueprint** (an engineering-drawing look in black and greys, for
+black-and-white printing, with the Barlow fonts) and **Classic** (navy and red). The file format is in
 [docs/FORMAT.md](docs/FORMAT.md).
 
 Check the answer key before you print for a class: the app checks the shape of every line, but
@@ -55,5 +61,6 @@ Deploy from a branch → `main`, folder `/ (root)`.
 
 ## Sources and licences
 
-Fonts: Source Sans 3 (Adobe) and Caveat (the Caveat Project Authors), both SIL Open Font
-License 1.1, shipped unchanged. PDF: @cantoo/pdf-lib and @cantoo/fontkit, MIT. See LICENSE.
+Fonts: Source Sans 3 (Adobe), Caveat (the Caveat Project Authors) and Barlow, Barlow Semi
+Condensed and Barlow Condensed (the Barlow Project Authors), all SIL Open Font License 1.1, shipped
+unchanged. PDF: @cantoo/pdf-lib and @cantoo/fontkit, MIT. See LICENSE.

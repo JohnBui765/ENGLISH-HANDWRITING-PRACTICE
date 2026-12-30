@@ -1,0 +1,9 @@
+correct: Correct the mistakes ({COUNT} sentences; {RIGHT} of them already right)
+  {TARGET_LINE}
+  Each item is one sentence, then " | " and the correction. A wrong sentence has ONE mistake in the target language; the correction is only the corrected words, as a student would write them ("for three years"), or the whole sentence when that is clearer. {RIGHT} of the {COUNT} sentences are already right: after them write " | OK". Mix the right ones in among the others.
+  Lines: the @ line; "example: " and one wrong sentence with its correction; then {COUNT} numbered items.
+  Example:
+    @ correct | {INSTRUCTION}
+    example: I've lived here since three years. | for three years
+    1. She's played the violin since she was five. | OK
+    2. My parents live in Huế since 2010. | have lived

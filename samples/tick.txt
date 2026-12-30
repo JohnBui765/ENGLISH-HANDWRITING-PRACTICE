@@ -1,0 +1,8 @@
+# Tick the correct sentence | B1 | Articles
+@ tick | Tick the correct sentence.
+example: I'd like an apple.* | I'd like a apple.
+1. I've got a new phone.* | I've got new phone.
+2. Lan is an honest person.* | Lan is a honest person.
+3. The sun is very hot today.* | Sun is very hot today.
+4. Can you close the window, please?* | Can you close window, please?
+5. My uncle plays football every Sunday.* | My uncle plays the football every Sunday.

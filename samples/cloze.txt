@@ -1,0 +1,3 @@
+# Complete the text | B1 | Articles
+@ cloze | Complete the text. Use _a_, _an_, _the_ or — (no article).
+text: My cousin Mai is [an] architect in Đà Nẵng. She lives in [a] small flat near [the] beach. [—] summers there are hot, and she says [the] light in the evening is perfect for photos. She hasn't got [a] car: she goes to work by [—] bus, and at [the] weekend she walks along the river.

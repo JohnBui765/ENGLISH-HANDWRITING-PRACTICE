@@ -1,10 +1,12 @@
-// Loads the app's five font files once: for fontkit (the layout measures texts with it) and
+// Loads the app's font files once (Source Sans 3 and Caveat for Classic, Barlow for Blueprint): for fontkit (the layout measures texts with it) and
 // as CSS fonts (the canvas previews draw with them). Browser only.
 import * as fontkitModule from '../vendor/fontkit.esm.min.js';
 import { FONT_FILES, fontkitMeasure, fontkitCovers } from './layout.js';
 
 const fontkit = fontkitModule.default ?? fontkitModule;
-export const CSS_FAMILIES = { regular: 'EW Regular', bold: 'EW Bold', semibold: 'EW Semibold', italic: 'EW Italic', hand: 'EW Hand' };
+export const CSS_FAMILIES = { regular: 'EW Regular', bold: 'EW Bold', semibold: 'EW Semibold', italic: 'EW Italic', hand: 'EW Hand',
+  bpRegular: 'EW Barlow', bpSemibold: 'EW Barlow Semibold', bpItalic: 'EW Barlow Italic', bpHead: 'EW Barlow Head',
+  bpHeadMedium: 'EW Barlow Head Medium', bpCond: 'EW Barlow Condensed' };
 
 let loading = null;
 

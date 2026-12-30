@@ -23,14 +23,16 @@ Plain ES modules, no build step, no framework. Runs in Safari on iPhone and Chro
 index.html, app.css, manifest.webmanifest, sw.js
 js/config.js        repo name and prefixes
 js/markup.js        [gap] {choice*|x} **bold** _italic_ ___ and " | " columns (pure)
-js/types.js         the 13 types: names, groups, settings, how an item line is read (pure)
+js/types.js         the 16 exercise types + the grammar page: names, groups, settings, how an item line is read (pure)
 js/crossword.js     crossword grids: mystery-word rows (a matching) and across/down (greedy) (pure)
 js/format.js        reads and checks a worksheet file: red / orange / refused (pure)
 js/prompt.js        builds the prompt and the fix-it prompt (pure)
-js/layout.js        the page layout: ops in points from the top-left (pure; needs a measure fn)
+js/layout.js        the page layout: ops in points from the top-left (pure; needs a measure fn); the two looks
+js/reference.js     the grammar reference page: rules, boxes, Ask yourself, Watch out, tips (pure)
+js/drawing.js       reads the AI's SVG drawings into safe paths and texts (pure; never puts SVG in the DOM)
 js/draw.js          layout -> PDF with pdf-lib (worker and Node)
 js/paint.js         layout -> canvas (gallery, preview)
-js/fonts.js         loads the five fonts for fontkit and as CSS fonts
+js/fonts.js         loads the eleven fonts for fontkit and as CSS fonts
 js/sheet-worker.js, js/pdf-maker.js   the PDF worker
 js/store.js         state, copy, save file
 js/app.js           the screen
@@ -48,6 +50,23 @@ circles). Item 0 filled in with Caveat (handwriting) in blue; answers with Vietn
 fall back to Source Sans italic (Caveat has none). An exercise that fits on one page never
 splits; the instruction keeps with its first item. The answer key starts on its own page.
 
+## Two looks (Two, 30 Dec 2026)
+Classic (navy and red, Source Sans 3 + Caveat) and Blueprint (an engineering-drawing look for
+black-and-white printing: BLACK AND GREYS ONLY, never another colour; Barlow, Barlow Semi
+Condensed for headings, Barlow Condensed in spaced capitals for labels; thin boxes with crosshair
+corners; solid box for a rule, dashed for its contrast). Print → Look; Blueprint is the default.
+The layout uses logical fonts (regular, bold, semibold, italic, hand, head, headM, cond);
+LOOK_FONTS maps them to files. Example answers in Blueprint: grey Barlow italic (has Vietnamese
+letters). Exercise numbers B1, B2 … from Print → Exercise numbers or a `handout:` line.
+tests/reference.test.js checks that Blueprint prints only greys.
+
+## Grammar reference page
+The type `grammar` (gallery group "Grammar reference") asks the AI for @ rule / @ contrast / @ ask
+/ @ tip / @ watch blocks (docs/FORMAT.md). They print first, on their own pages; the exercises
+start on a new page ("Exercises"); the key has no rules. Drawings: the AI writes simple SVG (Two:
+"prepare the prompt so the AI agents can draw the demonstrative picture"); js/drawing.js keeps only
+safe shapes and turns colours into greys.
+
 ## Prompts (Two, 30 Dec 2026)
 Two brings the target words or grammar from their own sources. The prompt is built around them:
 a shared list (Ask tab) and/or an exercise's own words (its item count follows: words − 1, the
@@ -61,6 +80,7 @@ red line (tests/prompt.test.js checks it).
 3. `prompts/types/<id>.txt` with {COUNT} {INSTRUCTION} and its settings; `samples/<id>.txt`.
 4. docs/FORMAT.md, `npm test`, `node tools/update-sw.mjs`.
 
-## Not built yet (release 2 onward, see the assessment)
-Grammar handout, vocabulary list and vocab check, reading with question sets, open and MC cloze,
-test mode with a cover, "check the key" with a second AI; word search; pictures.
+## Not built yet
+Vocabulary list and vocab check, reading with question sets, MC cloze, test mode with a cover,
+"check the key" with a second AI; word search; pictures in exercises (drawings are on the grammar
+page only).

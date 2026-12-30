@@ -16,7 +16,7 @@ function inside(layout, edges = { left: 7, right: 7, top: 6 }) {
   for (const [i, page] of layout.pages.entries()) {
     for (const o of page.ops) {
       if (o.op === 'text') {
-        const w = measure(o.font, o.size, o.text);
+        const w = measure(o.font, o.size, o.text) + (o.sp || 0) * Math.max(0, [...o.text].length - 1);
         assert.ok(o.x >= edges.left * MM - 0.5 && o.x + w <= PAGE_W - edges.right * MM + 0.5, `page ${i + 1}: "${o.text}" goes past the side edge`);
         assert.ok(o.y <= PAGE_H - 5 * MM && o.y >= edges.top * MM, `page ${i + 1}: "${o.text}" is off the page`);
       }
@@ -28,7 +28,7 @@ test('every sample lays out inside the printer-safe edges, in every version', ()
   for (const t of TYPES) {
     for (const version of ['student+key', 'student', 'key', 'teacher']) {
       const l = lay(sample(t.id), { version });
-      assert.ok(l.pages.length >= 1, t.id);
+      assert.ok(l.pages.length >= (t.reference && version === 'key' ? 0 : 1), t.id);
       inside(l);
     }
     inside(lay(sample(t.id), { edges: 'classic' }), { left: 15, right: 15, top: 12 });

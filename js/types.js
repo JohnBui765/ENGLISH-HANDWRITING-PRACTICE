@@ -1,4 +1,4 @@
-// The exercise types of release 1: names, groups, settings, and how one item line is read
+// The exercise types: names, groups, settings, and how one item line is read
 // and checked. The prompt part of each type is prompts/types/<id>.txt; its gallery sample is
 // samples/<id>.txt. No browser APIs, so Node can test it.
 //
@@ -15,6 +15,7 @@ export const GROUPS = [
   { id: 'matching', name: 'Matching' },
   { id: 'sentences', name: 'Sentences' },
   { id: 'puzzles', name: 'Word puzzles' },
+  { id: 'reference', name: 'Grammar reference' },
 ];
 
 // count = how many items the prompt asks for by default.
@@ -28,6 +29,9 @@ export const TYPES = [
     settings: [{ key: 'tenses', label: 'Tenses or forms', text: true, value: '' }] },
   { id: 'wordform', name: 'Word formation', group: 'gaps', count: 6,
     instruction: 'Use the word in capitals to form a word that fits the gap.', settings: [] },
+  { id: 'cloze', name: 'Complete the text', group: 'gaps', count: 8,
+    instruction: 'Complete the text.',
+    settings: [{ key: 'box', label: 'Words to choose from', choices: ['no box (the students think of the word)', 'a word box'], value: 'no box (the students think of the word)' }] },
   { id: 'letter', name: 'First letter given', group: 'gaps', count: 6,
     instruction: 'Complete the sentences. The first letter of each word is given.', settings: [] },
   { id: 'choose', name: 'Circle the correct word', group: 'choice', count: 6,
@@ -35,6 +39,8 @@ export const TYPES = [
   { id: 'mcq', name: 'Multiple choice', group: 'choice', count: 6,
     instruction: 'Choose the correct answer, A, B or C.',
     settings: [{ key: 'options', label: 'Options per question', choices: ['3', '4'], value: '3' }] },
+  { id: 'tick', name: 'Tick the correct sentence', group: 'choice', count: 5,
+    instruction: 'Tick the correct sentence.', settings: [] },
   { id: 'truefalse', name: 'True or false', group: 'choice', count: 6,
     instruction: 'Read the text. Are the sentences true (T) or false (F)?',
     settings: [{ key: 'notgiven', label: 'Answers', choices: ['T / F', 'T / F / NG'], value: 'T / F' }] },
@@ -44,6 +50,9 @@ export const TYPES = [
       { key: 'extra', label: 'Extra answers on the right', choices: ['0', '1', '2'], value: '1' }] },
   { id: 'order', name: 'Put the words in order', group: 'sentences', count: 6,
     instruction: 'Put the words in order to make sentences.', settings: [] },
+  { id: 'correct', name: 'Correct the mistakes', group: 'sentences', count: 6,
+    instruction: 'Are these sentences right? Correct the ones that are wrong.',
+    settings: [{ key: 'right', label: 'Sentences that are already right', choices: ['0', '1', '2'], value: '1' }] },
   { id: 'questions', name: 'Make questions', group: 'sentences', count: 6,
     instruction: 'Write questions using the words in brackets.', settings: [] },
   { id: 'answer', name: 'Answer the questions', group: 'sentences', count: 6,
@@ -54,9 +63,29 @@ export const TYPES = [
   { id: 'crossword', name: 'Crossword', group: 'puzzles', count: 8,
     instruction: 'Read the clues and complete the crossword.',
     settings: [{ key: 'style', label: 'Kind of crossword', choices: ['with a mystery word', 'across and down'], value: 'with a mystery word' }] },
+  // Not an exercise: a page of rules before the exercises. Its file has @ rule, @ contrast,
+  // @ ask, @ watch and @ tip blocks (REFERENCE below). count = the number of rules.
+  { id: 'grammar', name: 'Grammar reference page', group: 'reference', count: 3, unit: 'rules', reference: true, exampleTag: 'rule',
+    instruction: 'Rules, boxes, an "Ask yourself" table and "Watch out", with simple drawings.',
+    settings: [{ key: 'drawings', label: 'Drawings', choices: ['simple line drawings', 'no drawings'], value: 'simple line drawings' },
+      { key: 'ask', label: '"Ask yourself, in this order" table', choices: ['yes', 'no'], value: 'yes' }] },
 ];
 
-export const TYPE_IDS = TYPES.map(t => t.id);
+// The blocks of a grammar reference page (written in the file as @ rule, @ contrast, …).
+export const REFERENCE = [
+  { id: 'rule', name: 'Rule' },
+  { id: 'contrast', name: 'Two boxes side by side' },
+  { id: 'ask', name: 'Ask yourself, in this order' },
+  { id: 'watch', name: 'Watch out' },
+  { id: 'tip', name: 'Tip' },
+];
+export const REFERENCE_IDS = REFERENCE.map(r => r.id);
+export function blockName(id) {
+  const t = TYPES.find(x => x.id === id) || REFERENCE.find(x => x.id === id);
+  return t ? t.name : id;
+}
+
+export const TYPE_IDS = TYPES.filter(t => !t.reference).map(t => t.id);
 export function typeById(id) {
   return TYPES.find(t => t.id === id) || null;
 }
@@ -76,11 +105,19 @@ const ALIASES = {
   answers: 'answer', 'answer questions': 'answer', 'short answer': 'answer',
   anagrams: 'anagram', jumbled: 'anagram',
   crosswords: 'crossword', 'cross word': 'crossword', puzzle: 'crossword',
+  'open cloze': 'cloze', 'complete the text': 'cloze', text: 'cloze', 'gapped text': 'cloze',
+  'tick the correct sentence': 'tick', ticks: 'tick', 'correct sentence': 'tick',
+  'correct the mistakes': 'correct', 'error correction': 'correct', errors: 'correct', mistakes: 'correct', corrections: 'correct',
+  // the reference page's blocks
+  rules: 'rule', grammar: 'rule', reference: 'rule', compare: 'contrast', boxes: 'contrast', 'two boxes': 'contrast',
+  'ask yourself': 'ask', decision: 'ask', 'decision table': 'ask', 'watch out': 'watch', watchout: 'watch', warning: 'watch',
+  tips: 'tip', remember: 'tip',
 };
 
+// A type id, a reference block id, or null.
 export function normaliseTypeName(name) {
   const n = String(name || '').trim().toLowerCase();
-  if (TYPE_IDS.includes(n)) return n;
+  if (TYPE_IDS.includes(n) || REFERENCE_IDS.includes(n)) return n;
   return ALIASES[n] || ALIASES[n.replace(/[\s_-]+/g, '')] || null;
 }
 
@@ -195,6 +232,31 @@ const PARSERS = {
     const tokens = inline(cols[0], problems);
     const answer = (cols[1] || '').trim();
     return { tokens, answer, key: [answer || '(open)'] };
+  },
+  cloze(cols, problems) {
+    // A numbered line under a cloze is more of its text (js/format.js reads the gaps).
+    const tokens = inline(cols.join(' | '), problems);
+    return { tokens, key: gapAnswers(tokens) };
+  },
+  tick(cols, problems) {
+    const options = cols.filter(Boolean).map(part => {
+      const right = /\*$/.test(part.trim());
+      const text = stripOptionLetter(part.trim().replace(/\*+$/, '').trim());
+      return { text, right, tokens: inline(text, problems) };
+    });
+    if (options.length < 2) problems.push(red('Write two sentences or more with " | " between them'));
+    if (options.length > 3) problems.push(orange('More than three sentences'));
+    const rights = options.filter(o => o.right).length;
+    if (options.length >= 2 && rights !== 1) problems.push(red(rights ? 'More than one sentence has a *' : 'No sentence has a * (the correct one)'));
+    return { options, tokens: [], key: ['?'] };   // the key letter is set once the options are shuffled
+  },
+  correct(cols, problems) {
+    const tokens = inline(cols[0], problems);
+    const answer = (cols[1] || '').trim();
+    const ok = /^(ok|okay|correct|right|✓|✔|no mistakes?|nothing wrong)\.?$/i.test(answer);
+    if (!cols[1] || !answer) problems.push(red('No correction (or "OK") after " | "'));
+    else if (!ok && wordsOf(answer).join(' ') === wordsOf(cols[0]).join(' ')) problems.push(orange('The correction is the same as the sentence: if it is right, write " | OK"'));
+    return { tokens, answer: ok ? '' : answer, ok, key: [ok ? 'correct' : answer] };
   },
   anagram(cols, problems) {
     const answer = (cols.length > 1 ? cols[1] : cols[0]).trim();

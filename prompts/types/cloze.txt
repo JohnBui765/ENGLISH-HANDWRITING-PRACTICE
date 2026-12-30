@@ -1,0 +1,7 @@
+cloze: Complete the text ({COUNT} gaps in one text; {BOX})
+  {TARGET_LINE}
+  Write ONE short text (a story, an email, a description) of about {WORDS} words on ONE line after "text: ", with {COUNT} [gaps]. Each gap's answer is target language, inside [ ]. Write "[—]" where the answer is "no word" (for example no article). A blank line inside the text starts a new paragraph.{BOX_RULE}
+  Lines: the @ line; {BOX_LINE}"text: " and the text with its [gaps]. No numbered items: the app numbers the gaps.
+  Example:
+    @ cloze | {INSTRUCTION}
+    text: My aunt is [a] photographer. She lives in [a] small flat near [the] harbour, and [—] winters there are long.

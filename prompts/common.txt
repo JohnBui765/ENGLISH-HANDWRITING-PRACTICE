@@ -29,8 +29,8 @@ CONTENT RULES
 
 THE FILE FORMAT
 Output ONLY the file, inside one code block, with nothing before or after it.
-- Line 1:  # <title> | <level> | <topic>
-- Each exercise starts with:  @ <type> | <instruction>      (<type> is the exact type name given for it below)
+- Line 1:  # <title> | <level> | <topic>{SUBTITLE_LINE}
+- Each exercise starts with:  @ <type> | <instruction>      (<type> is the exact type name given for it below; a grammar reference page has its own @ lines, given in its description)
 - Then the exercise's own lines, exactly as its description below says: "words:", "text:", "mystery:", "stem:", "example:", "extra:" lines and the numbered items "1.", "2.", …
 - A blank line between exercises.
 - Last line:  # total: <the number of numbered items in the whole file; example lines are not counted>
@@ -42,6 +42,7 @@ ___                three underscores: where the answer goes in a multiple-choice
 {right* | wrong}   a choice inside a sentence; put * right after the right option: I {have lived* | lived} here since 2019.
 " | "              a space, a straight line and a space: separates the columns at the end of a line, where an exercise asks for them
 **word**           bold
+==word==           on a grammar reference page only: the words a rule is about
 " ?"               a space and a question mark at the very end of a line you are not sure about
 Never use [ ] { } * | for anything else. Never write an answer key, notes to me, or explanations: the app makes the key from the [answers], * and columns.
 

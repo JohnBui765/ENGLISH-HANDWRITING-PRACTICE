@@ -12,9 +12,9 @@ test('a prompt with every type has no placeholder left and names every exercise'
   const picked = TYPES.map(t => ({ type: t.id, count: t.count, settings: {} }));
   const p = buildPrompt(texts, { title: 'Weather', level: 'B1', topic: 'weather', source: 'nothing', picked });
   assert.doesNotMatch(p, /\{[A-Z_]+\}/);
-  for (const t of TYPES) assert.ok(p.includes(`@ ${t.id} | `), t.id);
+  for (const t of TYPES) assert.ok(p.includes(`@ ${t.exampleTag || t.id} | `), t.id);
   assert.ok(p.includes('Level of the students: B1'));
-  assert.ok(p.length < 20000, `prompt is ${p.length} characters`);
+  assert.ok(p.length < 24000, `prompt is ${p.length} characters`);
 });
 
 test('settings change the prompt and the suggested instruction', () => {
@@ -42,13 +42,13 @@ test('each type prompt\'s own example reads as a file with no red line', () => {
   for (const t of TYPES) {
     const part = buildPrompt(texts, { picked: [{ type: t.id, count: 3 }] });
     const block = part.split('\n');
-    const start = block.findIndex(l => l.trim().startsWith(`@ ${t.id} | `));
+    const start = block.findIndex(l => l.trim().startsWith(`@ ${t.exampleTag || t.id} | `));
     const lines = [];
     for (let i = start; i < block.length && block[i].startsWith('    '); i++) lines.push(block[i].trim());
     const r = readWorksheet(`# Example | B1\n${lines.join('\n')}`);
     assert.equal(r.refused, '', t.id);
     assert.deepEqual(r.problems.filter(p => p.level === 'red'), [], t.id);
-    assert.ok(r.exercises[0].items.length >= 1, t.id);
+    assert.ok(t.reference ? r.exercises.every(e => e.ref) : r.exercises[0].items.length >= 1, t.id);
   }
 });
 

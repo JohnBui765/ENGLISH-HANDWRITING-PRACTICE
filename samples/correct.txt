@@ -1,0 +1,8 @@
+# Correct the mistakes | B1 | Present perfect with for and since
+@ correct | Are these sentences right? Correct the ones that are wrong.
+example: I've lived in Huế since three years. | for three years
+1. We've known each other since 2019. | OK
+2. My brother works in Đà Nẵng for six months. | has worked
+3. How long do you have this bike? | have you had
+4. I've been here since half an hour. | for half an hour
+5. Nobody has called me since a week. | for a week

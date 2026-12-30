@@ -1,0 +1,8 @@
+tick: Tick the correct sentence ({COUNT} items)
+  {TARGET_LINE}
+  Each item is two sentences (or three) that are the same except for the target language, with " | " between them. Exactly one is correct: put * right after it. The wrong ones are mistakes students really make, and clearly wrong, not just less usual. Write the correct one first: the app mixes the order and adds a), b).
+  Lines: the @ line; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ tick | {INSTRUCTION}
+    example: She's an engineer.* | She's engineer.
+    1. Have you got the key to this door?* | Have you got key to this door?
