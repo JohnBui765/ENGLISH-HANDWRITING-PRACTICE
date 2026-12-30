@@ -1,0 +1,9 @@
+truefalse: True or false ({COUNT} sentences; answers {NOTGIVEN})
+  {TARGET_LINE}
+  Write a reading text of about 100–150 words that uses the target language, on ONE line after "text: ". Then {COUNT} numbered statements about the text, each followed by " | T" or " | F"{NG_RULE}. A false statement is false because of a detail in the text, not because of a trick.
+  Lines: the @ line; "text: " and the text; "example: " and one statement; then {COUNT} numbered statements.
+  Example:
+    @ truefalse | {INSTRUCTION}
+    text: Last summer was the hottest in Da Lat for fifty years. The city is usually cool, so …
+    example: Da Lat is usually a cool city. | T
+    1. Most homes in Da Lat have air conditioning. | F

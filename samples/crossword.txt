@@ -1,0 +1,9 @@
+# Crossword | B1 | Types of film
+@ crossword | Read the clues and complete the crossword. What is the mystery type of film?
+mystery: DRAMA
+stem: This type of film …
+example: is full of jokes and makes you laugh. | comedy
+1. is exciting and a bit scary at times. | thriller
+2. tells you about real life and real people. | documentary
+3. has lots of car chases, fights and explosions. | action
+4. is often about love and has a happy ending. | romance

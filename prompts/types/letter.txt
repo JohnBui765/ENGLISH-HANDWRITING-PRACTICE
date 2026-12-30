@@ -1,0 +1,8 @@
+letter: First letter given ({COUNT} items)
+  {TARGET_LINE}
+  Each item is a sentence with one [gap] holding one whole target word; the app prints only its first letter. Write sentences that only that word fits once its first letter is known.
+  Lines: the @ line; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ letter | {INSTRUCTION}
+    example: I haven't eaten since breakfast, so I'm really [hungry].
+    1. You look [tired]. Did you go to bed late?

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>English Worksheets</title>
+  <meta name="description" content="Turn an AI's worksheet text into designed, printable A4 exercises, offline.">
+  <meta name="theme-color" content="#1f2a44">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Worksheets">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>English Worksheets</h1>
+    <nav class="tabs" role="tablist">
+      <button role="tab" id="tab-pick" data-tab="pick">1 · Pick</button>
+      <button role="tab" id="tab-ask" data-tab="ask">2 · Ask an AI</button>
+      <button role="tab" id="tab-check" data-tab="check">3 · Check</button>
+      <button role="tab" id="tab-print" data-tab="print">4 · Print</button>
+    </nav>
+  </header>
+  <p id="loading" class="notice">Loading the fonts…</p>
+
+  <main>
+    <!-- 1 · Pick -->
+    <section id="panel-pick" class="panel" role="tabpanel" hidden>
+      <p class="lead">Pick the exercises for your worksheet. Tap a card to see a sample page and its settings.</p>
+      <div id="filters" class="chips"></div>
+      <div id="cards" class="cards"></div>
+    </section>
+
+    <!-- 2 · Ask an AI -->
+    <section id="panel-ask" class="panel" role="tabpanel" hidden>
+      <p class="lead">Fill in what the worksheet is about, then copy the prompt into ChatGPT, Gemini or Claude.</p>
+      <div class="form">
+        <label>Title <input id="ask-title" type="text" placeholder="Leave empty and the AI picks one"></label>
+        <label>Level <select id="ask-level"></select></label>
+        <label class="wide-field">Target words or grammar, from your sources <textarea id="ask-target" rows="4" placeholder="One per line or with commas, e.g.&#10;humid, freezing, drizzle, gale, drought&#10;or: present perfect simple and continuous"></textarea></label>
+        <label>Topic (optional) <input id="ask-topic" type="text" placeholder="e.g. weather"></label>
+        <fieldset>
+          <legend>What you send with the prompt</legend>
+          <label class="inline"><input type="radio" name="ask-source" value="nothing"> Nothing: the AI writes on the topic</label>
+          <label class="inline"><input type="radio" name="ask-source" value="pages"> My pages: I attach them in the AI chat</label>
+          <label class="inline"><input type="radio" name="ask-source" value="text"> My text: I paste it here</label>
+        </fieldset>
+        <label id="ask-text-label" hidden>Your text <textarea id="ask-text" rows="6" placeholder="A reading text, a word list or your notes"></textarea></label>
+        <label>English <select id="ask-variety"><option value="British">British English</option><option value="American">American English</option></select></label>
+      </div>
+      <h2>Exercises</h2>
+      <p class="hint">Each exercise uses the target above, or its own words when you fill them in (the number of items then follows the words).</p>
+      <ol id="ask-list" class="picked"></ol>
+      <p id="ask-empty" class="hint" hidden>No exercises yet: pick some on 1 · Pick.</p>
+      <div class="actions">
+        <button id="copy-prompt" class="primary">Copy prompt</button>
+      </div>
+      <p id="ask-status" class="status" role="status"></p>
+      <div id="prompt-fallback" class="fallback" hidden>
+        <p>Your browser didn't let the app copy. Select the prompt and copy it.</p>
+        <textarea rows="10" readonly></textarea>
+        <button class="select-all">Select all</button>
+      </div>
+    </section>
+
+    <!-- 3 · Check -->
+    <section id="panel-check" class="panel" role="tabpanel" hidden>
+      <p class="lead">Paste the AI's whole answer here, then press Read.</p>
+      <textarea id="file-text" rows="12" spellcheck="false" placeholder="# Title | B1 | Topic&#10;@ gapbox | Complete the sentences…"></textarea>
+      <div class="actions">
+        <button id="read" class="primary">Read</button>
+        <button id="open-file">Open file</button>
+        <input id="file-input" type="file" accept=".txt,text/plain" hidden>
+        <button id="save-file">Save file</button>
+        <button id="try-sample">Try a sample</button>
+        <button id="clear-file" class="quiet">Clear</button>
+      </div>
+      <div id="check-result"></div>
+      <div id="fix-fallback" class="fallback" hidden>
+        <p>Your browser didn't let the app copy. Select the text and copy it.</p>
+        <textarea rows="8" readonly></textarea>
+        <button class="select-all">Select all</button>
+      </div>
+    </section>
+
+    <!-- 4 · Print -->
+    <section id="panel-print" class="panel" role="tabpanel" hidden>
+      <div class="form print-options">
+        <label>Print <select id="print-version">
+          <option value="student+key">Student pages + answer key</option>
+          <option value="student">Student pages only</option>
+          <option value="key">Answer key only</option>
+          <option value="teacher">Teacher copy (answers filled in)</option>
+        </select></label>
+        <label>Colour <select id="print-colour"><option value="colour">Colour</option><option value="bw">Black and white</option></select></label>
+        <label>Page edges <select id="print-edges"><option value="full">Full page (7 mm)</option><option value="classic">Classic (15 mm)</option></select></label>
+        <label>Label <select id="print-badge"><option>Worksheet</option><option>Test</option><option>Quiz</option><option>Homework</option><option>Revision</option></select></label>
+        <label class="inline"><input id="print-name" type="checkbox"> Name, Class and Date lines</label>
+        <label class="inline"><input id="print-marks" type="checkbox"> Marks</label>
+      </div>
+      <div class="actions">
+        <button id="make-pdf" class="primary">Make PDF</button>
+        <button id="save-pdf" hidden>Save PDF</button>
+        <button id="shuffle">Shuffle again</button>
+      </div>
+      <p id="print-status" class="status" role="status"></p>
+      <div id="pages" class="pages"></div>
+    </section>
+  </main>
+
+  <footer id="tray" class="tray">
+    <div class="tray-head"><strong>Your worksheet</strong> <span id="tray-count"></span></div>
+    <ol id="tray-list" class="picked compact"></ol>
+    <button id="tray-next" class="primary">Next: Ask an AI</button>
+  </footer>
+
+  <dialog id="preview">
+    <div class="preview-head">
+      <h2 id="preview-title"></h2>
+      <div class="toggle" role="group" aria-label="Show">
+        <button id="preview-student" class="on">Student</button>
+        <button id="preview-answers">Answers</button>
+      </div>
+    </div>
+    <div id="preview-page" class="preview-page"></div>
+    <h3>What the AI sends back</h3>
+    <pre id="preview-format"></pre>
+    <div id="preview-settings" class="form"></div>
+    <div class="actions">
+      <button id="preview-add" class="primary">Add to my worksheet</button>
+      <button id="preview-close">Close</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

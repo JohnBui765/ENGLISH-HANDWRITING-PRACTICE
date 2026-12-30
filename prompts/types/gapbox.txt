@@ -1,0 +1,9 @@
+gapbox: Gap fill with a word box ({COUNT} items, {EXTRA} extra word(s) in the box)
+  {TARGET_LINE}
+  The answers are the target words. Each sentence has one [gap] whose answer is a box word, in exactly the form the sentence needs.
+  Lines: the @ line; "words: " and the box, comma-separated: every answer once (the example's too), plus {EXTRA} extra word(s) from the target language that fit no gap; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ gapbox | {INSTRUCTION}
+    words: humid, freezing, drizzle, gale
+    example: It was so [humid] that my shirt stuck to my back.
+    1. Take a coat. It's [freezing] outside.

@@ -1,0 +1,9 @@
+match: Match the two columns ({COUNT} pairs, {EXTRA} extra answer(s); match {KIND})
+  {TARGET_LINE}
+  {COUNT} numbered lines: the left side (the target word or the first part), " | ", the right side that matches it. Then {EXTRA} line(s) "extra: " with a right side that matches nothing. Write each pair together, in the right order: the app shuffles the right column and adds the letters. No example line. Each left side has exactly one right side that fits.
+  Lines: the @ line; {COUNT} numbered pairs; the extra line(s).
+  Example:
+    @ match | {INSTRUCTION}
+    1. drought | a long time with no rain
+    2. gale | a very strong wind
+    extra: a light, thin rain

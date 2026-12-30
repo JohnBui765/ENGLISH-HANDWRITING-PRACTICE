@@ -1,0 +1,14 @@
+{
+  "name": "english-handwriting-practice",
+  "private": true,
+  "type": "module",
+  "description": "English Worksheets: printable A4 exercises from an AI's text file (PWA). Dev tools only; the app itself needs no install.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "smoke": "node tests/smoke/app.mjs",
+    "sw": "node tools/update-sw.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}

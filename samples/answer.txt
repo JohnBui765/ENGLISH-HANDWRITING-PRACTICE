@@ -1,0 +1,8 @@
+# Answer the questions | B1 | Weather words
+@ answer | Answer the questions about the weather words.
+example: Which adjective describes something that is a little wet? | damp
+1. Which word means a very strong wind? | gale
+2. What do we call a long time with no rain? | drought
+3. Which adjective describes weather that is hot and wet? | humid
+4. What is the white covering on the ground on a cold morning? | frost
+5. What do you see in the sky after rain when the sun comes out? | a rainbow

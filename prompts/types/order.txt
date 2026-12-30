@@ -1,0 +1,8 @@
+order: Put the words in order ({COUNT} items)
+  {TARGET_LINE}
+  Each item: the words of a sentence that uses the target language, in a jumbled order, separated by " / ", then " | " and the right sentence. Leave out the full stop or question mark from the jumbled words; a capital letter stays only on names. Use exactly the same words on both sides.
+  Lines: the @ line; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ order | {INSTRUCTION}
+    example: weekend / did / what / you / do / last | What did you do last weekend?
+    1. go / do / often / how / swimming / you | How often do you go swimming?

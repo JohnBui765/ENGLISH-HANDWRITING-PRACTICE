@@ -1,0 +1,8 @@
+# Put the words in order | B1 | Questions about the weekend
+@ order | Put the words in order to make questions.
+example: weekend / did / what / you / do / last | What did you do last weekend?
+1. been / you / have / to / ever / Hà Nội | Have you ever been to Hà Nội?
+2. go / do / often / how / swimming / you | How often do you go swimming?
+3. was / the / who / film / in | Who was in the film?
+4. you / where / born / were | Where were you born?
+5. are / tonight / doing / what / you | What are you doing tonight?

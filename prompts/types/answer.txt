@@ -1,0 +1,8 @@
+answer: Answer the questions ({COUNT} questions; answers: {LENGTH})
+  {TARGET_LINE}
+  Each item: a question whose answer is a target word (or uses the target language), then " | " and that answer ({LENGTH}). For an open question with no single right answer, write nothing after the question, and put a line "lines: 2" right under the @ line.
+  Lines: the @ line; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ answer | {INSTRUCTION}
+    example: Which adjective describes something that is a little wet? | damp
+    1. Which word means a very strong wind? | gale

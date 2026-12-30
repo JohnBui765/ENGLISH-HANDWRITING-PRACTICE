@@ -1,0 +1,8 @@
+verbs: Verb in brackets ({COUNT} items; tenses or forms: {TENSES})
+  {TARGET_LINE}
+  Each item has one gap (two at most). Right after each gap, the base verb in round brackets, with the subject inside the brackets when the answer is a question or needs it. In the gap, write the whole verb phrase the student writes, with every right answer (full and short forms).
+  Lines: the @ line; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ verbs | {INSTRUCTION}
+    example: [Have you been waiting] (you / wait) long?
+    1. It [has been raining / 's been raining] (rain) since this morning.

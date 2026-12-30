@@ -1,0 +1,11 @@
+Copied unchanged from Hanzi Grid (CHINESE-HANDWRITING-PRACTICE-1/vendor), December 2026.
+
+pdf-lib.esm.min.js      @cantoo/pdf-lib 2.11.1   (MIT, LICENSE-pdf-lib.md)
+                        from node_modules/@cantoo/pdf-lib/dist/pdf-lib.esm.min.js
+fontkit.esm.min.js      @cantoo/fontkit 2.0.12   (MIT, LICENSE-fontkit.txt)
+                        made ONCE with esbuild 0.28.2 (its browser file imports other packages by name):
+                        npx esbuild@0.28.2 node_modules/@cantoo/fontkit/dist/browser-module.mjs --bundle --format=esm --minify --outfile=vendor/fontkit.esm.min.js
+
+fonts/ (unchanged files: the OFL's Reserved Font Name "Source" means a cut-down copy would need a new name)
+SourceSans3-Regular.ttf, -Bold.ttf, -Semibold.ttf, -It.ttf   github.com/adobe-fonts/source-sans, branch release, TTF/
+Caveat.ttf (variable, default weight 400)                    github.com/google/fonts, ofl/caveat/Caveat[wght].ttf

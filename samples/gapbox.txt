@@ -1,0 +1,9 @@
+# Gap fill with a word box | B1 | Weather
+@ gapbox | Complete the sentences with a word from the box. There is one extra word.
+words: humid, freezing, drizzle, gale, drought, mild, flood
+example: It was so [humid] that my shirt stuck to my back all day.
+1. Take a coat. It's [freezing] outside and the lake has turned to ice.
+2. There was only light [drizzle], so we still went for a walk.
+3. Two years without rain caused a terrible [drought] in the north.
+4. The [gale] blew the roof off our neighbour's shed last night.
+5. Winters here are quite [mild]: it hardly ever snows.

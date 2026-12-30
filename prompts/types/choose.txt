@@ -1,0 +1,8 @@
+choose: Circle the correct word ({COUNT} items)
+  {TARGET_LINE}
+  Each sentence has one {choice} of two (sometimes three) options. Only one is right in that sentence; the others are mistakes students really make with the target language.
+  Lines: the @ line; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ choose | {INSTRUCTION}
+    example: I {have lived* | lived} here since 2019.
+    1. It {snowed* | has snowed} a lot last winter.

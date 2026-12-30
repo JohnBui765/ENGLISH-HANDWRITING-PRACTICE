@@ -1,0 +1,8 @@
+anagram: Anagrams ({COUNT} words)
+  {TARGET_LINE}
+  Each item is only the answer: a target word or short phrase. The app jumbles the letters itself. The instruction must say what kind of words they are, so students can solve them.
+  Lines: the @ line; "example: " and one word; then {COUNT} numbered words.
+  Example:
+    @ anagram | {INSTRUCTION}
+    example: chat show
+    1. the news

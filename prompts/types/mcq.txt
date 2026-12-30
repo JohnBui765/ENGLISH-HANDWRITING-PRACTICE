@@ -1,0 +1,8 @@
+mcq: Multiple choice ({COUNT} questions, {OPTIONS} options each)
+  {TARGET_LINE}
+  Each item is a sentence with ___ (three underscores) where the answer goes, then " | " and {OPTIONS} options separated by " | ", with * right after the right one. The right answer is the target; the wrong options are believable mistakes. Put the right answer in different places in different items. Don't write A, B, C: the app adds them.
+  Lines: the @ line; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ mcq | {INSTRUCTION}
+    example: We stayed in a hotel ___ the beach. | at | on* | in
+    1. Have you ever ___ to Đà Nẵng? | gone | been* | went

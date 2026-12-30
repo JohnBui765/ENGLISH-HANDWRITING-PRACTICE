@@ -1,0 +1,8 @@
+# Word formation | B1 | Personality
+@ wordform | Use the word in capitals to form a word that fits the gap.
+example: Her [kindness] surprised everyone in the class. | KIND
+1. It was the most [enjoyable] trip I've ever been on. | ENJOY
+2. He answered the question very [calmly]. | CALM
+3. My brother is very [creative]: he paints and writes songs. | CREATE
+4. I'm sorry, I didn't mean to be [impolite]. | POLITE
+5. Thank you, you have been very [helpful] today. | HELP

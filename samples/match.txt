@@ -1,0 +1,8 @@
+# Match the two columns | B1 | Weather forecasts
+@ match | Match the forecasts 1–5 with the advice a–f. There is one extra piece of advice.
+1. Thick fog on the motorway this morning. | Drive slowly and use your lights.
+2. Temperatures of 39 °C by midday. | Drink plenty of water.
+3. Strong winds of up to 90 km/h. | Don't leave washing on the line.
+4. Heavy showers all afternoon. | Take an umbrella to school.
+5. Black ice on country roads tonight. | Leave the car at home if you can.
+extra: Wear sunglasses on the beach.

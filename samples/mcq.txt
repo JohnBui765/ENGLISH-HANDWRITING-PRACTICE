@@ -1,0 +1,8 @@
+# Multiple choice | B1 | Holidays
+@ mcq | Choose the correct answer, A, B or C.
+example: We stayed in a small hotel ___ the beach. | at | on* | in
+1. Have you ever ___ to Phú Quốc? | gone | been* | went
+2. I'm looking forward ___ you next week. | to see | seeing | to seeing*
+3. The flight was ___ because of the storm. | cancelled* | stopped | finished
+4. We need to ___ a taxi to the station. | take* | do | make
+5. My suitcase was ___ heavy that I couldn't lift it. | such | so* | too

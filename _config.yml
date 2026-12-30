@@ -1,0 +1,12 @@
+# Settings for GitHub Pages. These stay in the repository, but GitHub does not publish them at
+# https://johnbui765.github.io/ENGLISH-HANDWRITING-PRACTICE/. (samples/ and prompts/ ARE published:
+# the app needs them.)
+exclude:
+  - README.md
+  - CLAUDE.md
+  - package.json
+  - package-lock.json
+  - docs/
+  - node_modules/
+  - tests/
+  - tools/

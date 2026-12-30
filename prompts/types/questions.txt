@@ -1,0 +1,8 @@
+questions: Make questions ({COUNT} items)
+  {TARGET_LINE}
+  Each item: a short situation, then "You ask:" and the words to use in round brackets, separated by " / " and ending with "?", then " | " and the question the student writes, using the target language.
+  Lines: the @ line; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ questions | {INSTRUCTION}
+    example: Your friend is learning Japanese. You ask: (how long / learn / Japanese?) | How long have you been learning Japanese?
+    1. Your sister is waiting for a bus. You ask: (how long / wait?) | How long have you been waiting?

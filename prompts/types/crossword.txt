@@ -1,0 +1,11 @@
+crossword: Read the clues and complete the crossword ({COUNT} clues; {STYLE})
+  {TARGET_LINE}
+  The app builds the grid, the numbers and the answer key. You write only clues and answers.
+  Each item: a clue, " | ", its answer. The answer is a target word, written normally (a two-word answer such as chat show is fine: the grid leaves out the space). The clue is a short definition, a sentence with the word missing (write ___), or an example, at the students' level, and it must not contain the answer.
+  {MYSTERY_RULE}
+  If every clue starts the same way (This type of film …), write that start once on a line "stem: " and leave it out of the clues.
+  Lines: the @ line; {MYSTERY_LINES}"stem: " if you use one; "example: " and one clue with its answer; then {COUNT} numbered clues.
+  Example:
+    @ crossword | {INSTRUCTION}
+{MYSTERY_EXAMPLE}    example: is full of jokes and makes you laugh. | comedy
+    1. has lots of car chases, fights and explosions. | action

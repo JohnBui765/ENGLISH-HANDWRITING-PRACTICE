@@ -1,0 +1,8 @@
+English Worksheets
+Copyright (c) 2026 JohnBui765. All rights reserved.
+
+Parts made by others keep their own licences:
+- vendor/pdf-lib.esm.min.js: @cantoo/pdf-lib, MIT (vendor/LICENSE-pdf-lib.md)
+- vendor/fontkit.esm.min.js: @cantoo/fontkit, MIT (vendor/LICENSE-fontkit.txt)
+- fonts/SourceSans3-*.ttf: Source Sans 3 by Adobe, SIL Open Font License 1.1 (fonts/OFL-source-sans-3.md)
+- fonts/Caveat.ttf: Caveat by the Caveat Project Authors, SIL Open Font License 1.1 (fonts/OFL-caveat.txt)

@@ -1,0 +1,8 @@
+wordform: Word formation ({COUNT} items)
+  {TARGET_LINE}
+  Each item is a sentence with one [gap], then " | " and the base word in CAPITALS. The answer (a target word) is another form of that base word: noun, adjective, adverb, negative prefix … Mix the kinds of change.
+  Lines: the @ line; "example: " and one item; then {COUNT} numbered items.
+  Example:
+    @ wordform | {INSTRUCTION}
+    example: Her [kindness] surprised everyone. | KIND
+    1. He answered the question very [calmly]. | CALM

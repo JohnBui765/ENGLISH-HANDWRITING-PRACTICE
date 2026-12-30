@@ -1,0 +1,8 @@
+# First letter given | B1 | Feelings
+@ letter | Complete the sentences. The first letter of each word is given.
+example: I haven't eaten since breakfast, so I'm really [hungry].
+1. Lan got very [angry] when someone took her bike without asking.
+2. You look [tired]. Did you go to bed late last night?
+3. I was so [nervous] before my speaking test that my hands were shaking.
+4. We were [surprised] to see our teacher at the night market.
+5. He felt [lonely] when he first moved to a new city.

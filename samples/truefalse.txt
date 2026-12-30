@@ -1,0 +1,9 @@
+# True or false | B1 | A hot summer
+@ truefalse | Read the text. Are the sentences true (T) or false (F)?
+text: Last summer was the hottest in Da Lat for fifty years. The city is usually cool, so most homes have no air conditioning. Many families bought electric fans, and the shops soon ran out of them. Farmers had a difficult year because the strawberries needed more water than usual.
+example: Da Lat is usually a cool city. | T
+1. Last summer was the hottest for a hundred years. | F
+2. Most homes in Da Lat have air conditioning. | F
+3. The shops sold all their electric fans. | T
+4. The strawberries needed less water than usual. | F
+5. Farmers found last year hard. | T
