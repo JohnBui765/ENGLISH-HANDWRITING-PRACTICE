@@ -25,9 +25,9 @@ extra: Wear sunglasses on the beach.
 |---|---|
 | `# title \| level \| topic` | The header band. Only the first `#` line is the title. |
 | `@ type \| instruction` | Starts an exercise. Types below; an unknown type is left out (red). |
-| `words: a, b, c` | The word box (gapbox). Without it the box is made from the answers. |
+| `words: a, b, c` | The word box (gapbox). Without it the box is made from the answers. When the instruction says to change the form ("Change the form if necessary"), an answer may be a form of a box word: boost → boosted, make the case for sth → made the case for. |
 | `text: …` | A passage, printed on a light panel. It runs until the next tag or item. |
-| `example: …` | Item 0, printed filled in, in the handwriting font. |
+| `example: …` | Item 0, printed filled in, in the handwriting font. `example: none` = no example, on purpose (no orange note). |
 | `1. …` | An item. `1)`, `(1)` and `1 -` also work; the app numbers items itself. |
 | `extra: …` | A right-hand answer that matches nothing (match). |
 | `mystery: WORD` | The crossword's mystery word (one letter per answer). |

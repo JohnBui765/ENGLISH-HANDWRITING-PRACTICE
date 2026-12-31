@@ -1095,9 +1095,16 @@ export function layoutWorksheet(sheet, options = {}) {
   const font = f => fontMap[f] || f;
   const baseMeasure = opts.measure;
   const baseCovers = opts.covers || (() => true);
+  // Barlow has no IPA letters (ɪ ʊ ɒ ɜ θ ʃ ˈ …): a Blueprint text that needs one is set in the
+  // Source Sans 3 file of the same role, which has them.
+  const fontFor = (f, text) => {
+    const file = font(f);
+    if (!bp || baseCovers(file, text)) return file;
+    return f === 'hand' ? 'italic' : (LOOK_FONTS.classic[f] || f);
+  };
   const ctx = {
     options: opts, version: opts.version, bp,
-    measure: (f, size, text, sp = 0) => baseMeasure(font(f), size, text) + (sp ? sp * Math.max(0, [...String(text)].length - 1) : 0),
+    measure: (f, size, text, sp = 0) => baseMeasure(fontFor(f, text), size, text) + (sp ? sp * Math.max(0, [...String(text)].length - 1) : 0),
     covers: (f, text) => baseCovers(font(f), text),
     pal: bp ? PALETTES.blueprint : (PALETTES[opts.colour] || PALETTES.colour),
     handSize: bp ? SIZE.body + 0.5 : SIZE.hand,
@@ -1173,7 +1180,7 @@ export function layoutWorksheet(sheet, options = {}) {
     p.add({ op: 'text', x: ctx.right - ctx.measure('regular', 8, rightText), y, text: rightText, font: 'regular', size: 8, color: ctx.pal.grey });
   });
   // The logical fonts become the look's font files.
-  for (const p of pages) for (const o of p.ops) if (o.op === 'text') o.font = font(o.font);
+  for (const p of pages) for (const o of p.ops) if (o.op === 'text') o.font = fontFor(o.font, o.text);
   return { pages: pages.map(p => ({ ops: p.ops })), studentPages, keyStart, title, look: bp ? 'blueprint' : 'classic' };
 }
 

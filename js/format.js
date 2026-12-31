@@ -4,7 +4,7 @@
 //   @ gapbox | Complete the sentences with a word …      an exercise: type | instruction
 //   words: humid, freezing, drizzle                       the word box
 //   text:                                                 a passage (until the next tag or item)
-//   example: It was so [humid] that …                     item 0, printed filled in
+//   example: It was so [humid] that …                     item 0, printed filled in (example: none = no example)
 //   1. Take a coat. It's [freezing] outside.              the items
 //   extra: Wear sunglasses on the beach.                  a distractor (match)
 //   note: …                                               a line for the answer key only
@@ -29,6 +29,7 @@ import { normaliseTypeName, parseItem, typeById, REFERENCE_IDS } from './types.j
 import { gridLetters, mysteryGrid } from './crossword.js';
 import { parseInline, splitColumns, gapsOf } from './markup.js';
 import { readDrawing } from './drawing.js';
+import { isFormOf, formScore } from './forms.js';
 
 const TAG = /^(words|text|example|extra|note|marks|lines|level|mystery|stem|columns|subtitle|label|handout|box|caption|drawing)\s*:\s*(.*)$/i;
 const SHEET_TAGS = ['level', 'subtitle', 'label', 'handout'];
@@ -168,6 +169,7 @@ export function readWorksheet(source) {
       }
       if (tag === 'words') exercise.words = value.split(/\s*[,;·•]\s*|\s{3,}/).map(w => w.trim()).filter(Boolean);
       else if (tag === 'text') { exercise.text = value; inText = true; }
+      else if (tag === 'example' && /^(none|no example|-|—)$/i.test(value)) exercise.noExample = true;
       else if (tag === 'example') addItem(exercise, value, number, true, problem);
       else if (tag === 'extra') exercise.extra.push(...value.split(/\s*\|\s*/).filter(Boolean));
       else if (tag === 'note') exercise.notes.push(value);
@@ -374,8 +376,11 @@ function checkExercise(ex, n, problems) {
     if (!ex.words || !ex.words.length) {
       add('orange', 'no "words:" line: the box is made from the answers');
     } else {
+      // An answer may be a form of a box word (boost -> boosted) when the instruction allows it.
+      const forms = /form|change/i.test(ex.instruction || '');
       const box = ex.words.map(w => w.toLowerCase());
-      const missing = answers.filter(list => !list.some(a => box.includes(a.toLowerCase()))).map(list => list[0]);
+      const inBox = a => box.includes(a.toLowerCase()) || ex.words.some(w => formScore(a, w) === 1 || (forms && isFormOf(a, w)));
+      const missing = answers.filter(list => !list.some(inBox)).map(list => list[0]);
       if (missing.length) add('orange', `answers not in the word box: ${missing.join(', ')}`);
     }
   }
@@ -390,7 +395,7 @@ function checkExercise(ex, n, problems) {
   }
   if (ex.type === 'truefalse' && !ex.text) add('orange', 'no "text:" passage: the sentences are printed on their own');
   if (ex.type === 'match' && ex.items.length < 2) add('red', 'needs two pairs or more');
-  if (!ex.example && ['gapbox', 'verbs', 'wordform', 'letter', 'choose', 'anagram', 'order', 'questions', 'tick', 'correct'].includes(ex.type)) {
+  if (!ex.example && !ex.noExample && ['gapbox', 'verbs', 'wordform', 'letter', 'choose', 'anagram', 'order', 'questions', 'tick', 'correct'].includes(ex.type)) {
     add('orange', 'no "example:" line: printed without an example');
   }
   // The same item twice

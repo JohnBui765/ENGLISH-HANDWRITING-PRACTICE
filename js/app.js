@@ -1,15 +1,19 @@
-// The screen: four tabs (Pick, Ask an AI, Check, Print), the gallery's preview window and the
-// worksheet tray. Browser only. Builds the DOM with h() (no HTML strings with data).
+// The screen: four tabs (Vocab, Grammar = Pick + Ask an AI, Exercises = the worksheet file and the
+// word bank's sets, Print), the gallery's preview window, the worksheet tray and the page review.
+// Browser only. Builds the DOM with h() (no HTML strings with data).
 
 import { APP_NAME } from './config.js';
 import { TYPES, GROUPS, typeById, blockName } from './types.js';
 import { readWorksheet, printedExercises, totalMarks, exerciseMarks, hasPrintable } from './format.js';
-import { layoutWorksheet } from './layout.js';
+import { layoutWorksheet, PAGE_W, PAGE_H } from './layout.js';
 import { buildPrompt, fixPrompt, LEVELS, suggestedInstruction, targetWords } from './prompt.js';
 import { loadState, saveState, copyText, saveFile, safeFileName } from './store.js';
 import { loadFonts } from './fonts.js';
 import { paintPage } from './paint.js';
 import { makePdf } from './pdf-maker.js';
+import { loadBank, saveChanges } from './bank.js';
+import { readVocabFile, importIntoBank, removeSource, addWords, updateWord, deleteWord, renameSource, sourceWords,
+  setsWorksheet, exportSourceText, backupOf, readBackup, mergeBackup, emptyBank, wordKey } from './vocab.js';
 
 const $ = id => document.getElementById(id);
 function h(tag, props = {}, ...children) {
@@ -38,12 +42,22 @@ const save = () => saveState(state);
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 // ---------------------------------------------------------------- tabs
+// state.tab is a panel: vocab, pick, ask, check (3 · Exercises) or print. The Grammar tab shows
+// pick or ask, whichever was open last.
+const PANELS = ['vocab', 'pick', 'ask', 'check', 'print'];
 function showTab(name) {
+  if (name === 'grammar') name = state.grammarStep === 'ask' ? 'ask' : 'pick';
+  if (!PANELS.includes(name)) name = 'vocab';
   state.tab = name;
+  if (name === 'pick' || name === 'ask') state.grammarStep = name;
   save();
-  for (const tab of document.querySelectorAll('[data-tab]')) tab.setAttribute('aria-selected', String(tab.dataset.tab === name));
-  for (const id of ['pick', 'ask', 'check', 'print']) $(`panel-${id}`).hidden = id !== name;
+  const top = name === 'pick' || name === 'ask' ? 'grammar' : name;
+  for (const tab of document.querySelectorAll('[data-tab]')) tab.setAttribute('aria-selected', String(tab.dataset.tab === top));
+  for (const b of document.querySelectorAll('[data-step]')) b.classList.toggle('on', b.dataset.step === name);
+  for (const id of PANELS) $(`panel-${id}`).hidden = id !== name;
   $('tray').hidden = name !== 'pick';
+  document.body.classList.toggle('wide-print', name === 'print');
+  if (name === 'vocab') renderVocab();
   if (name === 'ask') renderAsk();
   if (name === 'check') renderCheck();
   if (name === 'print') renderPrint();
@@ -210,11 +224,11 @@ function copyPrompt() {
   const prompt = buildPrompt(texts, { ...state.ask, picked: state.picked });
   $('prompt-fallback').hidden = true;
   copyText(prompt, $('prompt-fallback'), () => {
-    $('ask-status').textContent = `Copied (${Math.round(prompt.length / 100) / 10} KB). Paste it into ChatGPT, Gemini or Claude${state.ask.source === 'pages' ? ' with your pages' : ''}. When the AI answers, copy its whole answer and paste it on 3 · Check.`;
+    $('ask-status').textContent = `Copied (${Math.round(prompt.length / 100) / 10} KB). Paste it into ChatGPT, Gemini or Claude${state.ask.source === 'pages' ? ' with your pages' : ''}. When the AI answers, copy its whole answer and paste it on 3 · Exercises.`;
   });
 }
 
-// ---------------------------------------------------------------- 3 · Check
+// ---------------------------------------------------------------- 3 · Exercises
 function readFile(text, name) {
   state.file = { name: name || state.file.name || '', text };
   $('file-text').value = text;
@@ -225,6 +239,7 @@ function readFile(text, name) {
 }
 
 function renderCheck() {
+  renderBankSets();
   const box = $('check-result');
   if ($('file-text').value !== state.file.text) $('file-text').value = state.file.text;
   if (!sheet && state.file.text.trim()) sheet = readWorksheet(state.file.text);
@@ -269,6 +284,7 @@ function readPrintFields() {
   p.badge = $('print-badge').value;
   p.nameLine = $('print-name').checked;
   p.marks = $('print-marks').checked;
+  p.zoom = $('print-zoom').value;
   save();
 }
 
@@ -284,12 +300,13 @@ function renderPrint() {
   $('print-badge').value = p.badge;
   $('print-name').checked = p.nameLine;
   $('print-marks').checked = p.marks;
+  $('print-zoom').value = ['fit', '1.25', '1.5', '2'].includes(String(p.zoom)) ? String(p.zoom) : 'fit';
   const pagesBox = $('pages');
   sheet = state.file.text.trim() ? readWorksheet(state.file.text) : null;
   if (!sheet || sheet.refused || !hasPrintable(sheet)) {
     currentLayout = null;
     pagesBox.replaceChildren();
-    $('print-status').textContent = 'Nothing to print yet: paste the AI\'s answer on 3 · Check.';
+    $('print-status').textContent = 'Nothing to print yet: make a worksheet on 3 · Exercises.';
     $('make-pdf').disabled = true;
     return;
   }
@@ -305,7 +322,9 @@ function renderPrint() {
   }
   $('make-pdf').disabled = false;
   $('print-status').textContent = `${currentLayout.pages.length} page(s)${currentLayout.keyStart !== null && currentLayout.studentPages ? `; the answer key starts on page ${currentLayout.keyStart + 1}` : ''}.`;
-  const width = Math.min(620, (pagesBox.clientWidth || 360) - 4);
+  const fit = Math.min(1000, Math.max(280, (pagesBox.clientWidth || 360) - 4));
+  const zoom = Number(state.print.zoom) || 1;
+  const width = Math.round(fit * (state.print.zoom === 'fit' ? 1 : zoom));
   pagesBox.replaceChildren(...currentLayout.pages.map((page, i) => {
     const canvas = h('canvas', { class: 'page', 'aria-label': `Page ${i + 1}` });
     paintPage(canvas, page, width);
@@ -336,6 +355,331 @@ async function onMakePdf() {
   }
 }
 
+// ---------------------------------------------------------------- 1 · Vocab (the word bank)
+let bank = emptyBank();
+let bankState = 'loading';     // loading | ready | memory (could not open: nothing is kept)
+let bankError = '';
+let pendingImport = null;      // { parsed, text, name }
+let editingWord = null;
+let editingSource = null;
+
+async function openBank() {
+  try {
+    bank = await loadBank();
+    bankState = 'ready';
+  } catch (error) {
+    bankState = 'memory';
+    bankError = error.message;
+  }
+  if (state.tab === 'vocab') renderVocab();
+  if (state.tab === 'check') renderBankSets();
+}
+
+// Keep a result of js/vocab.js: in memory at once, on the device when it can.
+async function commit(result, message) {
+  bank = result.bank;
+  let text = message || '';
+  if (bankState === 'ready') {
+    try { await saveChanges(result.changes); } catch (error) { text = `${text} It could not be saved on this device: ${error.message}`.trim(); }
+  }
+  renderVocab();
+  if (text) $('bank-status').textContent = text;
+}
+
+const sourceById = id => bank.sources.find(s => s.id === id);
+const shortDate = iso => { try { return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
+
+function bankSummary() {
+  if (bankState === 'loading') return 'Opening your word bank…';
+  const n = bank.words.length;
+  const base = n ? `Word bank: ${n} word${n === 1 ? '' : 's'} in ${bank.sources.length} source${bank.sources.length === 1 ? '' : 's'}.` : 'Your word bank is empty: import a word list or add words.';
+  if (bankState === 'memory') return `${base} This browser can't keep a word bank (${bankError}), so it is lost when you close the app: back it up.`;
+  return base;
+}
+
+function renderVocab() {
+  if ($('panel-vocab').hidden) return;
+  if (!$('bank-status').dataset.keep) $('bank-status').textContent = bankSummary();
+  delete $('bank-status').dataset.keep;
+  $('bank-backup').disabled = !bank.words.length;
+  renderSources();
+  renderWordFilter();
+  renderWords();
+  const pick = $('vocab-add-source');
+  const keep = pick.value;
+  pick.replaceChildren(h('option', { value: '', text: 'My words (a new source)' }), ...bank.sources.map(s => h('option', { value: s.id, text: s.title })));
+  if ([...pick.options].some(o => o.value === keep)) pick.value = keep;
+}
+
+function sentencesBySource(id) {
+  return bank.sentences.filter(t => t.sourceId === id).length;
+}
+
+function renderSources() {
+  $('vocab-sources').replaceChildren(...bank.sources.slice().sort((a, b) => String(b.importedAt).localeCompare(String(a.importedAt))).map(s => {
+    const n = s.wordOrder.length;
+    const sets = s.sets.length;
+    const info = [`${n} word${n === 1 ? '' : 's'}`, s.sections.filter(Boolean).length ? `${s.sections.filter(Boolean).length} headings` : '',
+      sets ? `${sets} set${sets === 1 ? '' : 's'} (${sentencesBySource(s.id)} sentences)` : '', shortDate(s.importedAt)].filter(Boolean).join(' · ');
+    if (editingSource === s.id) {
+      const title = h('input', { type: 'text', value: s.title, 'aria-label': 'Title' });
+      const label = h('input', { type: 'text', value: s.label || '', placeholder: 'e.g. Reading Passage 2', 'aria-label': 'Label' });
+      const level = h('select', { 'aria-label': 'Level' }, h('option', { value: '', text: 'No level' }), ...LEVELS.map(l => h('option', { value: l, text: l, selected: l === s.level })));
+      return h('div', { class: 'source on' }, h('div', { class: 'source-edit' },
+        h('label', {}, 'Title', title), h('label', {}, 'Label (printed under the title)', label), h('label', {}, 'Level', level)),
+        h('div', { class: 'actions' },
+          h('button', { class: 'primary', text: 'Save', onclick: () => { editingSource = null; commit(renameSource(bank, s.id, { title: title.value, label: label.value, level: level.value })); } }),
+          h('button', { text: 'Cancel', onclick: () => { editingSource = null; renderVocab(); } })));
+    }
+    return h('div', { class: `source${state.vocab.show === s.id ? ' on' : ''}` },
+      h('h3', { text: s.title }),
+      h('span', { class: 'hint', text: [s.label, s.level].filter(Boolean).join(' · ') }),
+      h('span', { class: 'hint', text: info }),
+      h('div', { class: 'actions' },
+        h('button', { text: state.vocab.show === s.id ? 'Show all words' : 'Show its words', onclick: () => { state.vocab.show = state.vocab.show === s.id ? 'all' : s.id; state.vocab.section = ''; save(); renderVocab(); } }),
+        sets ? h('button', { text: 'Print its sets', onclick: () => { state.bankPick = { sourceId: s.id, sets: s.sets.map((x, i) => i) }; save(); showTab('check'); } }) : null,
+        h('button', { text: 'Edit', onclick: () => { editingSource = s.id; renderVocab(); } }),
+        h('button', { text: 'Save as text', onclick: () => saveFile(new Blob([exportSourceText(bank, s.id)], { type: 'text/plain;charset=utf-8' }), `${safeFileName(s.title)}.txt`) }),
+        h('button', { class: 'quiet', text: 'Delete', onclick: () => {
+          if (!confirm(`Delete "${s.title}" from the word bank? Its ${n} word(s) and ${sentencesBySource(s.id)} sentence(s) go too (words that other sources also have stay).`)) return;
+          if (state.vocab.show === s.id) state.vocab.show = 'all';
+          commit(removeSource(bank, s.id), `Deleted "${s.title}".`);
+        } })));
+  }));
+}
+
+function renderWordFilter() {
+  const show = $('vocab-show');
+  if (state.vocab.show !== 'all' && !sourceById(state.vocab.show)) state.vocab.show = 'all';
+  show.replaceChildren(h('option', { value: 'all', text: 'All sources' }), ...bank.sources.map(s => h('option', { value: s.id, text: s.title })));
+  show.value = state.vocab.show;
+  if ($('vocab-search').value !== state.vocab.search) $('vocab-search').value = state.vocab.search;
+  const source = sourceById(state.vocab.show);
+  const sections = source ? source.sections.filter(Boolean) : [];
+  if (!sections.includes(state.vocab.section)) state.vocab.section = '';
+  $('vocab-sections').replaceChildren(...(sections.length > 1 ? [h('button', { class: `chip${state.vocab.section ? '' : ' on'}`, text: 'All', onclick: () => { state.vocab.section = ''; save(); renderVocab(); } }),
+    ...sections.map(sec => h('button', { class: `chip${state.vocab.section === sec ? ' on' : ''}`, text: sec, onclick: () => { state.vocab.section = sec; save(); renderVocab(); } }))] : []));
+}
+
+const MAX_WORDS = 400;
+function renderWords() {
+  const box = $('vocab-words');
+  const counts = new Map();
+  for (const t of bank.sentences) if (t.wordId) counts.set(t.wordId, (counts.get(t.wordId) || 0) + 1);
+  const q = state.vocab.search.trim().toLowerCase();
+  const match = w => !q || [w.head, w.en, w.vi, ...(w.senses || []).flatMap(x => [x.en, x.vi])].some(t => String(t || '').toLowerCase().includes(q));
+  const groups = [];
+  const sources = state.vocab.show === 'all' ? bank.sources : [sourceById(state.vocab.show)].filter(Boolean);
+  const seen = new Set();
+  for (const s of sources) {
+    for (const w of sourceWords(bank, s.id)) {
+      if (state.vocab.show === 'all' && seen.has(w.id)) continue;
+      if (state.vocab.section && w.section !== state.vocab.section) continue;
+      if (!match(w)) continue;
+      seen.add(w.id);
+      const name = state.vocab.show === 'all' && bank.sources.length > 1 ? [s.title, w.section].filter(Boolean).join(' · ') : w.section;
+      let g = groups[groups.length - 1];
+      if (!g || g.name !== name) { g = { name, words: [] }; groups.push(g); }
+      g.words.push(w);
+    }
+  }
+  let shown = 0;
+  const out = [];
+  for (const g of groups) {
+    if (shown >= MAX_WORDS) break;
+    if (g.name) out.push(h('h3', { text: `${g.name} · ${g.words.length}` }));
+    for (const w of g.words) {
+      if (shown++ >= MAX_WORDS) break;
+      out.push(editingWord === w.id ? wordEditor(w) : h('button', { class: 'word', onclick: () => { editingWord = w.id; renderWords(); } },
+        counts.get(w.id) ? h('span', { class: 'count', text: `${counts.get(w.id)} sentence${counts.get(w.id) === 1 ? '' : 's'}` }) : null,
+        h('span', { class: 'head', text: w.head }), ' ', h('span', { class: 'pos', text: `(${w.pos})` }), w.ipa ? h('span', { class: 'ipa', text: ` /${w.ipa}/` }) : null,
+        h('span', { class: 'en', text: w.en }), w.vi ? h('span', { class: 'vi', text: w.vi }) : null,
+        ...(w.senses || []).map(x => h('span', { class: 'en', text: `also: ${x.en}${x.vi ? ` | ${x.vi}` : ''}` }))));
+    }
+  }
+  const total = groups.reduce((n, g) => n + g.words.length, 0);
+  if (total > MAX_WORDS) out.push(h('p', { class: 'hint', text: `Showing ${MAX_WORDS} of ${total} words: choose a source or search to see the rest.` }));
+  if (!total && bank.words.length) out.push(h('p', { class: 'hint', text: 'No word matches.' }));
+  box.replaceChildren(...out);
+}
+
+function wordEditor(w) {
+  const field = (label, value) => { const input = h('input', { type: 'text', value: value || '' }); return [h('label', {}, label, input), input]; };
+  const [l1, head] = field('Word', w.head);
+  const [l2, pos] = field('Part of speech', w.pos);
+  const [l3, ipa] = field('IPA', w.ipa);
+  const [l4, en] = field('English', w.en);
+  const [l5, vi] = field('Vietnamese', w.vi);
+  return h('div', { class: 'word-edit' }, l1, l2, l3, l4, l5, h('div', { class: 'actions' },
+    h('button', { class: 'primary', text: 'Save', onclick: () => {
+      const key = wordKey(head.value, pos.value);
+      if (key !== w.key && bank.words.some(x => x.key === key && x.id !== w.id) && !confirm('Another word in the bank has this word and part of speech. Keep both?')) return;
+      editingWord = null;
+      commit(updateWord(bank, w.id, { head: head.value, pos: pos.value, ipa: ipa.value, en: en.value, vi: vi.value }));
+    } }),
+    h('button', { text: 'Cancel', onclick: () => { editingWord = null; renderWords(); } }),
+    h('button', { class: 'quiet', text: 'Delete word', onclick: () => {
+      if (!confirm(`Delete "${w.head}" from the word bank? Its sentences stay in their sets.`)) return;
+      editingWord = null;
+      commit(deleteWord(bank, w.id), `Deleted "${w.head}".`);
+    } })));
+}
+
+// Import: read, show what was read, then save.
+function readVocab(text, name = '') {
+  pendingImport = text.trim() ? { parsed: readVocabFile(text), text, name } : null;
+  renderVocabCheck();
+}
+
+function renderVocabCheck() {
+  const box = $('vocab-check');
+  if (!pendingImport) { box.replaceChildren(); return; }
+  const { parsed } = pendingImport;
+  const reds = parsed.problems.filter(p => p.level === 'red');
+  const oranges = parsed.problems.filter(p => p.level === 'orange');
+  const title = h('input', { type: 'text', value: parsed.title });
+  const label = h('input', { type: 'text', value: parsed.label || '', placeholder: 'e.g. Reading Passage 2' });
+  const level = h('select', {}, h('option', { value: '', text: 'No level' }), ...LEVELS.map(l => h('option', { value: l, text: l })));
+  const sentences = parsed.sets.reduce((n, s) => n + s.items.length, 0);
+  const known = parsed.words.filter(w => bank.words.some(x => x.key === wordKey(w.head, w.pos))).length;
+  const same = () => bank.sources.find(s => s.title.trim().toLowerCase() === title.value.trim().toLowerCase());
+  const sameNote = h('p', { class: 'hint' });
+  const save = h('button', { class: 'primary', text: 'Save to the word bank', disabled: !parsed.words.length });
+  const saveNew = h('button', { text: 'Save as a new source', hidden: true });
+  const refresh = () => {
+    const s = same();
+    sameNote.textContent = s ? `"${s.title}" is already in your word bank: Save replaces it with this file.` : '';
+    saveNew.hidden = !s;
+  };
+  title.addEventListener('input', refresh);
+  const store = replace => {
+    const s = replace ? same() : null;
+    const result = importIntoBank(bank, { ...parsed, title: title.value.trim() || parsed.title, label: label.value.trim() }, { replaceId: s ? s.id : null, level: level.value, text: pendingImport.text });
+    pendingImport = null;
+    $('vocab-text').value = '';
+    $('vocab-import').hidden = true;
+    state.vocab.show = result.sourceId;
+    state.vocab.section = '';
+    save_();
+    const extra = [result.report.merged.length ? `${result.report.merged.length} word(s) were already in the bank and were joined to it` : '',
+      result.report.meanings.length ? `${result.report.meanings.length} of them with a second meaning kept: ${result.report.meanings.join(', ')}` : ''].filter(Boolean).join('; ');
+    $('bank-status').dataset.keep = '1';
+    commit(result, `Saved "${title.value.trim() || parsed.title}": ${parsed.words.length} words, ${parsed.sets.length} set${parsed.sets.length === 1 ? '' : 's'}.${extra ? ` ${extra}.` : ''}`);
+  };
+  save.addEventListener('click', () => store(true));
+  saveNew.addEventListener('click', () => store(false));
+  refresh();
+  box.replaceChildren(
+    h('div', { class: 'summary' },
+      h('p', { text: [`${parsed.words.length} words`, parsed.sections.filter(Boolean).length ? `under ${parsed.sections.filter(Boolean).length} headings` : '',
+        parsed.sets.length ? `${parsed.sets.length} sets with ${sentences} sentences and their answers` : 'no sets of sentences',
+        known ? `${known} already in your bank` : ''].filter(Boolean).join(' · ') }),
+      h('p', { class: reds.length ? 'problem red' : oranges.length ? 'problem orange' : 'problem ok',
+        text: reds.length ? `${reds.length} line(s) can't be read (red) and ${oranges.length} to check (orange).`
+          : oranges.length ? `Everything is read. ${oranges.length} thing(s) to check (orange).` : 'Everything reads well.' })),
+    parsed.problems.length ? h('ul', { class: 'problems' }, ...parsed.problems.map(p => h('li', { class: `problem ${p.level}` }, p.line ? h('span', { class: 'line', text: `Line ${p.line}` }) : null, p.message))) : '',
+    parsed.notes.length ? h('ul', { class: 'notes' }, ...parsed.notes.map(n => h('li', { text: n }))) : '',
+    h('div', { class: 'form' }, h('label', {}, 'Title', title), h('label', {}, 'Label (printed under the title)', label), h('label', {}, 'Level', level)),
+    sameNote,
+    h('div', { class: 'actions' }, save, saveNew));
+}
+const save_ = () => saveState(state);
+
+function addTypedWords() {
+  const text = $('vocab-add-text').value;
+  if (!text.trim()) return;
+  const result = addWords(bank, $('vocab-add-source').value || null, text, { section: $('vocab-add-section').value.trim() });
+  const bad = result.problems.map(p => p.message).join(' ');
+  $('vocab-add-status').textContent = `${result.added} word(s) added.${bad ? ` ${bad}` : ''}`;
+  if (!result.added) return;
+  $('vocab-add-text').value = '';
+  $('vocab-add-source').value = result.sourceId;
+  commit(result);
+}
+
+async function restoreBackup(file) {
+  let backup;
+  try { backup = readBackup(await file.text()); } catch (error) { $('bank-status').textContent = error.message; return; }
+  const titles = backup.sources.map(s => s.title).join(', ');
+  if (!confirm(`Add ${backup.sources.length} source(s) and ${backup.words.length} word(s) from this backup (${titles})? A source that is already in the bank is replaced by the backup's copy.`)) return;
+  $('bank-status').dataset.keep = '1';
+  commit(mergeBackup(bank, backup), `Restored ${backup.sources.length} source(s).`);
+}
+
+// ---------------------------------------------------------------- 3 · Exercises: sets from the bank
+function renderBankSets() {
+  const box = $('bank-sets');
+  const withSets = bank.sources.filter(s => s.sets.length);
+  if (bankState === 'loading') { box.replaceChildren(h('p', { class: 'hint', text: 'Opening your word bank…' })); return; }
+  if (!withSets.length) {
+    box.replaceChildren(h('h2', { text: 'From your word bank' }), h('p', { class: 'hint', text: 'No sets of sentences yet: import a word list with sets on 1 · Vocab, and they appear here ready to print.' }));
+    return;
+  }
+  const pick = state.bankPick;
+  if (!withSets.some(s => s.id === pick.sourceId)) { pick.sourceId = ''; pick.sets = []; }
+  const make = h('button', { class: 'primary', text: 'Make the worksheet', disabled: !pick.sets.length, onclick: makeBankWorksheet });
+  box.replaceChildren(h('h2', { text: 'From your word bank' }),
+    h('p', { class: 'hint', text: 'Tick the sets for one worksheet. They print as written: your sentences, your word box and your answers.' }),
+    ...withSets.map(s => h('div', { class: 'bank-source' },
+      h('h3', { text: s.title }),
+      ...s.sets.map((set, i) => {
+        const input = h('input', { type: 'checkbox', checked: pick.sourceId === s.id && pick.sets.includes(i), onchange: e => {
+          if (pick.sourceId !== s.id) { pick.sourceId = s.id; pick.sets = []; }
+          pick.sets = e.target.checked ? [...new Set([...pick.sets, i])].sort((a, b) => a - b) : pick.sets.filter(x => x !== i);
+          save();
+          renderBankSets();
+        } });
+        return h('label', { class: 'set-row' }, input, h('span', {}, `${set.name} · ${set.sentenceIds.length} sentences`, h('span', { class: 'hint', text: set.box.join(' · ') })));
+      }),
+      h('button', { text: 'Tick all', onclick: () => { state.bankPick = { sourceId: s.id, sets: s.sets.map((x, i) => i) }; save(); renderBankSets(); } }))),
+    h('div', { class: 'actions' }, make));
+}
+
+function makeBankWorksheet() {
+  const pick = state.bankPick;
+  const source = sourceById(pick.sourceId);
+  if (!source || !pick.sets.length) return;
+  const text = setsWorksheet(bank, source.id, pick.sets);
+  if (state.file.text.trim() && state.file.text !== text && !confirm('This replaces the worksheet file below. Go on?')) return;
+  readFile(text, source.title);
+  $('check-result').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+// ---------------------------------------------------------------- 4 · Print: page review
+let reviewIndex = 0;
+function openReview(index = 0) {
+  if (!currentLayout) renderPrint();
+  if (!currentLayout || !fonts) return;
+  reviewIndex = Math.max(0, Math.min(index, currentLayout.pages.length - 1));
+  $('review').hidden = false;
+  document.body.style.overflow = 'hidden';
+  paintReview();
+  $('review-close').focus();
+}
+function closeReview() {
+  $('review').hidden = true;
+  document.body.style.overflow = '';
+}
+function paintReview() {
+  if ($('review').hidden || !currentLayout) return;
+  const pages = currentLayout.pages;
+  reviewIndex = Math.max(0, Math.min(reviewIndex, pages.length - 1));
+  const area = $('review-page');
+  const w = (area.clientWidth || window.innerWidth) - 24;
+  const hgt = (area.clientHeight || window.innerHeight - 70) - 24;
+  const width = Math.max(240, Math.floor(Math.min(w, hgt * PAGE_W / PAGE_H)));
+  const canvas = h('canvas', { 'aria-label': `Page ${reviewIndex + 1}` });
+  paintPage(canvas, pages[reviewIndex], width);
+  area.replaceChildren(canvas);
+  const isKey = currentLayout.keyStart !== null && reviewIndex >= currentLayout.keyStart;
+  $('review-count').textContent = `Page ${reviewIndex + 1} of ${pages.length}${isKey ? ' · answer key' : ''}`;
+  $('review-prev').disabled = reviewIndex === 0;
+  $('review-next').disabled = reviewIndex >= pages.length - 1;
+  $('review-key').hidden = currentLayout.keyStart === null || !currentLayout.studentPages;
+  $('review-key').textContent = isKey ? 'First page' : 'Answer key';
+}
+function reviewStep(d) { reviewIndex += d; paintReview(); }
+
 // ---------------------------------------------------------------- start
 async function loadTexts() {
   const get = async path => {
@@ -349,6 +693,7 @@ async function loadTexts() {
     texts.samples[t.id] = await get(`samples/${t.id}.txt`);
   }));
   texts.samples.demo = await get('samples/demo.txt');
+  texts.samples.vocab = await get('samples/vocab/word-list.txt');
 }
 
 function wire() {
@@ -381,14 +726,62 @@ function wire() {
   });
   $('try-sample').addEventListener('click', () => readFile(texts.samples.demo, 'Sample'));
   $('clear-file').addEventListener('click', () => { if (!state.file.text || confirm('Clear the pasted file?')) { sheet = null; readFile(''); } });
-  for (const id of ['print-version', 'print-look', 'print-handout', 'print-colour', 'print-edges', 'print-badge', 'print-name', 'print-marks']) {
+  for (const id of ['print-version', 'print-look', 'print-handout', 'print-colour', 'print-edges', 'print-badge', 'print-name', 'print-marks', 'print-zoom']) {
     $(id).addEventListener('change', () => { readPrintFields(); $('save-pdf').hidden = true; renderPrint(); if (id === 'print-look') renderCards(); });
   }
   $('shuffle').addEventListener('click', () => { state.print.seed = (state.print.seed % 9999) + 1; save(); $('save-pdf').hidden = true; renderPrint(); });
   $('make-pdf').addEventListener('click', onMakePdf);
   $('save-pdf').addEventListener('click', () => { if (lastPdf) saveFile(lastPdf.blob, lastPdf.name).catch(err => { $('print-status').textContent = `Could not save: ${err.message}`; }); });
+  // 1 · Vocab
+  $('vocab-import-open').addEventListener('click', () => { $('vocab-import').hidden = false; $('vocab-add').hidden = true; $('vocab-text').focus(); });
+  $('vocab-import-close').addEventListener('click', () => { $('vocab-import').hidden = true; pendingImport = null; renderVocabCheck(); });
+  $('vocab-read').addEventListener('click', () => readVocab($('vocab-text').value));
+  $('vocab-open').addEventListener('click', () => $('vocab-file').click());
+  $('vocab-file').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    $('vocab-text').value = text;
+    readVocab(text, file.name);
+    e.target.value = '';
+  });
+  $('vocab-sample').addEventListener('click', () => { $('vocab-text').value = texts.samples.vocab || ''; readVocab($('vocab-text').value, 'Sample'); });
+  $('vocab-add-open').addEventListener('click', () => { $('vocab-add').hidden = false; $('vocab-import').hidden = true; $('vocab-add-text').focus(); });
+  $('vocab-add-close').addEventListener('click', () => { $('vocab-add').hidden = true; });
+  $('vocab-add-save').addEventListener('click', addTypedWords);
+  $('vocab-show').addEventListener('change', e => { state.vocab.show = e.target.value; state.vocab.section = ''; save(); renderVocab(); });
+  $('vocab-search').addEventListener('input', e => { state.vocab.search = e.target.value; save(); renderWords(); });
+  $('bank-backup').addEventListener('click', () => {
+    const day = new Date().toISOString().slice(0, 10);
+    saveFile(new Blob([backupOf(bank)], { type: 'application/json' }), `Word bank ${day}.json`).catch(err => { $('bank-status').textContent = `Could not save: ${err.message}`; });
+  });
+  $('bank-restore').addEventListener('click', () => $('bank-restore-input').click());
+  $('bank-restore-input').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) restoreBackup(f); e.target.value = ''; });
+  // 2 · Grammar: its two steps
+  for (const b of document.querySelectorAll('[data-step]')) b.addEventListener('click', () => showTab(b.dataset.step));
+  // 4 · Print: review
+  $('review-open').addEventListener('click', () => openReview(0));
+  $('review-close').addEventListener('click', closeReview);
+  $('review-prev').addEventListener('click', () => reviewStep(-1));
+  $('review-next').addEventListener('click', () => reviewStep(1));
+  $('review-key').addEventListener('click', () => { reviewIndex = reviewIndex >= currentLayout.keyStart ? 0 : currentLayout.keyStart; paintReview(); });
+  document.addEventListener('keydown', e => {
+    if ($('review').hidden) return;
+    if (e.key === 'Escape') closeReview();
+    else if (e.key === 'ArrowRight' || e.key === 'PageDown') reviewStep(1);
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') reviewStep(-1);
+  });
+  let touch = null;
+  $('review-page').addEventListener('touchstart', e => { touch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+  $('review-page').addEventListener('touchend', e => {
+    if (!touch || e.changedTouches.length !== 1 || (window.visualViewport && window.visualViewport.scale > 1.05)) { touch = null; return; }
+    const dx = e.changedTouches[0].clientX - touch.x;
+    const dy = e.changedTouches[0].clientY - touch.y;
+    touch = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) reviewStep(dx < 0 ? 1 : -1);
+  });
   let resizeTimer = null;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.tab === 'pick') renderCards(); if (state.tab === 'print') renderPrint(); }, 250); });
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.tab === 'pick') renderCards(); if (state.tab === 'print') renderPrint(); paintReview(); }, 250); });
 }
 
 async function main() {
@@ -396,7 +789,8 @@ async function main() {
   wire();
   renderFilters();
   renderTray();
-  showTab(state.tab || 'pick');
+  showTab(state.tab || 'vocab');
+  openBank();
   try {
     await loadTexts();
     fonts = await loadFonts();
@@ -406,7 +800,7 @@ async function main() {
     return;
   }
   renderCards();
-  showTab(state.tab || 'pick');
+  showTab(state.tab || 'vocab');
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }

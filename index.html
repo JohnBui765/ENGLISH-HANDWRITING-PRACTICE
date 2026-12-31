@@ -17,24 +17,78 @@
   <header class="bar">
     <h1>English Worksheets</h1>
     <nav class="tabs" role="tablist">
-      <button role="tab" id="tab-pick" data-tab="pick">1 · Pick</button>
-      <button role="tab" id="tab-ask" data-tab="ask">2 · Ask an AI</button>
-      <button role="tab" id="tab-check" data-tab="check">3 · Check</button>
+      <button role="tab" id="tab-vocab" data-tab="vocab">1 · Vocab</button>
+      <button role="tab" id="tab-grammar" data-tab="grammar">2 · Grammar</button>
+      <button role="tab" id="tab-check" data-tab="check">3 · Exercises</button>
       <button role="tab" id="tab-print" data-tab="print">4 · Print</button>
     </nav>
   </header>
   <p id="loading" class="notice">Loading the fonts…</p>
 
   <main>
-    <!-- 1 · Pick -->
+    <!-- 1 · Vocab -->
+    <section id="panel-vocab" class="panel" role="tabpanel" hidden>
+      <p class="lead">Your word bank: the word lists you import or type, kept on this device. Their sets of sentences print as gap fills on 3 · Exercises.</p>
+      <p id="bank-status" class="status" role="status"></p>
+      <div class="actions">
+        <button id="vocab-import-open" class="primary">Import a word list</button>
+        <button id="vocab-add-open">Add words</button>
+        <button id="bank-backup">Back up</button>
+        <button id="bank-restore">Restore a backup</button>
+        <input id="bank-restore-input" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div id="vocab-import" class="box" hidden>
+        <h2>Import a word list</h2>
+        <p class="hint">Paste your file: the numbered words (1. word (pos) /IPA/: English | Vietnamese) under their headings, and if it has them, the sets of sentences and the answer key.</p>
+        <textarea id="vocab-text" class="code" rows="10" spellcheck="false" placeholder="READING PASSAGE 2: WHY ZOOS ARE GOOD&#10;PART 1 – VOCABULARY LIST&#10;Paragraph A&#10;1. drought (n) /draʊt/: a long period with little or no rain | hạn hán"></textarea>
+        <div class="actions">
+          <button id="vocab-read" class="primary">Read</button>
+          <button id="vocab-open">Open file</button>
+          <input id="vocab-file" type="file" accept=".txt,text/plain" hidden>
+          <button id="vocab-sample">Try a sample</button>
+          <button id="vocab-import-close" class="quiet">Close</button>
+        </div>
+        <div id="vocab-check"></div>
+      </div>
+      <div id="vocab-add" class="box" hidden>
+        <h2>Add words</h2>
+        <div class="form">
+          <label>Add to <select id="vocab-add-source"></select></label>
+          <label>Heading (optional) <input id="vocab-add-section" type="text" placeholder="e.g. Paragraph G"></label>
+          <label class="wide-field">One word per line <textarea id="vocab-add-text" rows="4" placeholder="habitat (n) /ˈhæbɪtæt/: the natural home of an animal or plant | môi trường sống"></textarea></label>
+        </div>
+        <div class="actions">
+          <button id="vocab-add-save" class="primary">Add</button>
+          <button id="vocab-add-close" class="quiet">Close</button>
+        </div>
+        <p id="vocab-add-status" class="status" role="status"></p>
+      </div>
+      <div id="vocab-sources" class="sources"></div>
+      <div class="form vocab-filter">
+        <label>Show <select id="vocab-show"></select></label>
+        <label>Search <input id="vocab-search" type="text" placeholder="a word or a meaning"></label>
+      </div>
+      <div id="vocab-sections" class="chips"></div>
+      <div id="vocab-words" class="words"></div>
+    </section>
+
+    <!-- 2 · Grammar: Pick -->
     <section id="panel-pick" class="panel" role="tabpanel" hidden>
+      <div class="toggle steps" role="group" aria-label="Step">
+        <button data-step="pick">Pick exercises</button>
+        <button data-step="ask">Ask an AI</button>
+      </div>
       <p class="lead">Pick the exercises for your worksheet. Tap a card to see a sample page and its settings.</p>
       <div id="filters" class="chips"></div>
       <div id="cards" class="cards"></div>
     </section>
 
-    <!-- 2 · Ask an AI -->
+    <!-- 2 · Grammar: Ask an AI -->
     <section id="panel-ask" class="panel" role="tabpanel" hidden>
+      <div class="toggle steps" role="group" aria-label="Step">
+        <button data-step="pick">Pick exercises</button>
+        <button data-step="ask">Ask an AI</button>
+      </div>
       <p class="lead">Fill in what the worksheet is about, then copy the prompt into ChatGPT, Gemini or Claude.</p>
       <div class="form">
         <label>Title <input id="ask-title" type="text" placeholder="Leave empty and the AI picks one"></label>
@@ -53,7 +107,7 @@
       <h2>Exercises</h2>
       <p class="hint">Each exercise uses the target above, or its own words when you fill them in (the number of items then follows the words).</p>
       <ol id="ask-list" class="picked"></ol>
-      <p id="ask-empty" class="hint" hidden>No exercises yet: pick some on 1 · Pick.</p>
+      <p id="ask-empty" class="hint" hidden>No exercises yet: pick some under Pick exercises.</p>
       <div class="actions">
         <button id="copy-prompt" class="primary">Copy prompt</button>
       </div>
@@ -65,9 +119,11 @@
       </div>
     </section>
 
-    <!-- 3 · Check -->
+    <!-- 3 · Exercises -->
     <section id="panel-check" class="panel" role="tabpanel" hidden>
-      <p class="lead">Paste the AI's whole answer here, then press Read.</p>
+      <div id="bank-sets" class="box"></div>
+      <h2>A worksheet file</h2>
+      <p class="lead">Paste the AI's whole answer here and press Read. A worksheet made from your word bank appears here too.</p>
       <textarea id="file-text" rows="12" spellcheck="false" placeholder="# Title | B1 | Topic&#10;@ gapbox | Complete the sentences…"></textarea>
       <div class="actions">
         <button id="read" class="primary">Read</button>
@@ -87,27 +143,31 @@
 
     <!-- 4 · Print -->
     <section id="panel-print" class="panel" role="tabpanel" hidden>
-      <div class="form print-options">
-        <label>Print <select id="print-version">
-          <option value="student+key">Student pages + answer key</option>
-          <option value="student">Student pages only</option>
-          <option value="key">Answer key only</option>
-          <option value="teacher">Teacher copy (answers filled in)</option>
-        </select></label>
-        <label>Look <select id="print-look"><option value="blueprint">Blueprint (black and grey)</option><option value="classic">Classic (navy and red)</option></select></label>
-        <label id="print-colour-label">Colour <select id="print-colour"><option value="colour">Colour</option><option value="bw">Black and white</option></select></label>
-        <label>Exercise numbers <select id="print-handout"><option value="">1, 2, 3</option><option value="A">A1, A2 (Handout A)</option><option value="B">B1, B2 (Handout B)</option><option value="C">C1, C2 (Handout C)</option><option value="D">D1, D2 (Handout D)</option><option value="E">E1, E2 (Handout E)</option></select></label>
-        <label>Page edges <select id="print-edges"><option value="full">Full page (7 mm)</option><option value="classic">Classic (15 mm)</option></select></label>
-        <label>Label <select id="print-badge"><option>Worksheet</option><option>Test</option><option>Quiz</option><option>Homework</option><option>Revision</option></select></label>
-        <label class="inline"><input id="print-name" type="checkbox"> Name, Class and Date lines</label>
-        <label class="inline"><input id="print-marks" type="checkbox"> Marks</label>
+      <div class="print-side">
+        <div class="form print-options">
+          <label>Print <select id="print-version">
+            <option value="student+key">Student pages + answer key</option>
+            <option value="student">Student pages only</option>
+            <option value="key">Answer key only</option>
+            <option value="teacher">Teacher copy (answers filled in)</option>
+          </select></label>
+          <label>Look <select id="print-look"><option value="blueprint">Blueprint (black and grey)</option><option value="classic">Classic (navy and red)</option></select></label>
+          <label id="print-colour-label">Colour <select id="print-colour"><option value="colour">Colour</option><option value="bw">Black and white</option></select></label>
+          <label>Exercise numbers <select id="print-handout"><option value="">1, 2, 3</option><option value="A">A1, A2 (Handout A)</option><option value="B">B1, B2 (Handout B)</option><option value="C">C1, C2 (Handout C)</option><option value="D">D1, D2 (Handout D)</option><option value="E">E1, E2 (Handout E)</option></select></label>
+          <label>Page edges <select id="print-edges"><option value="full">Full page (7 mm)</option><option value="classic">Classic (15 mm)</option></select></label>
+          <label>Label <select id="print-badge"><option>Worksheet</option><option>Test</option><option>Quiz</option><option>Homework</option><option>Revision</option></select></label>
+          <label class="inline"><input id="print-name" type="checkbox"> Name, Class and Date lines</label>
+          <label class="inline"><input id="print-marks" type="checkbox"> Marks</label>
+          <label>Preview size <select id="print-zoom"><option value="fit">Fit the window</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
+        </div>
+        <div class="actions">
+          <button id="make-pdf" class="primary">Make PDF</button>
+          <button id="save-pdf" hidden>Save PDF</button>
+          <button id="shuffle">Shuffle again</button>
+          <button id="review-open">Review pages</button>
+        </div>
+        <p id="print-status" class="status" role="status"></p>
       </div>
-      <div class="actions">
-        <button id="make-pdf" class="primary">Make PDF</button>
-        <button id="save-pdf" hidden>Save PDF</button>
-        <button id="shuffle">Shuffle again</button>
-      </div>
-      <p id="print-status" class="status" role="status"></p>
       <div id="pages" class="pages"></div>
     </section>
   </main>
@@ -135,6 +195,17 @@
       <button id="preview-close">Close</button>
     </div>
   </dialog>
+
+  <div id="review" class="review" hidden role="dialog" aria-label="Review pages">
+    <div class="review-bar">
+      <button id="review-prev" aria-label="Previous page">‹</button>
+      <span id="review-count"></span>
+      <button id="review-next" aria-label="Next page">›</button>
+      <button id="review-key">Answer key</button>
+      <button id="review-close" class="primary">Close</button>
+    </div>
+    <div id="review-page" class="review-page"></div>
+  </div>
 
   <script type="module" src="js/app.js"></script>
 </body>

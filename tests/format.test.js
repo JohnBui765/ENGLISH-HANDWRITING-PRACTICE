@@ -20,7 +20,7 @@ test('every type has a sample that reads with no problem', () => {
     assert.equal(r.exercises[0].type, t.id);
     assert.ok(r.exercises[0].items.length >= 4, t.id);
   }
-  assert.equal(readdirSync(new URL('../samples/', import.meta.url)).length, TYPES.length + 1);
+  assert.equal(readdirSync(new URL('../samples/', import.meta.url)).filter(n => n.endsWith('.txt')).length, TYPES.length + 1);
 });
 
 test('the demo worksheet: five exercises, total matches', () => {

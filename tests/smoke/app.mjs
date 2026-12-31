@@ -57,7 +57,27 @@ await import('../../js/app.js');
 for (let i = 0; i < 100 && !$('loading').hidden; i++) await wait(50);
 assert.ok($('loading').hidden, `fonts did not load: ${$('loading').textContent}`);
 
-// 1 · Pick: 12 cards, filter, add two, preview one
+// 1 · Vocab: the app opens here. jsdom has no IndexedDB, so the bank is kept in memory only.
+assert.equal($('panel-vocab').hidden, false);
+for (let i = 0; i < 40 && !/Word bank|word bank is empty|can't keep/.test($('bank-status').textContent); i++) await wait(25);
+click($('vocab-import-open'));
+click($('vocab-sample'));
+assert.match($('vocab-check').textContent, /8 words/);
+click([...$('vocab-check').querySelectorAll('button')].find(b => b.textContent === 'Save to the word bank'));
+await wait(50);
+assert.match($('bank-status').textContent, /Saved "At the market": 8 words, 1 set\./);
+assert.equal($('vocab-words').querySelectorAll('.word').length, 8);
+console.log(`Vocab: ${$('bank-status').textContent}`);
+// 3 · Exercises: the bank's set becomes a worksheet that reads with no problem
+click([...$('vocab-sources').querySelectorAll('button')].find(b => b.textContent === 'Print its sets'));
+assert.equal($('panel-check').hidden, false);
+click([...$('bank-sets').querySelectorAll('button')].find(b => b.textContent === 'Make the worksheet'));
+assert.match($('check-result').textContent, /Everything reads well/);
+click($('clear-file'));
+
+// 2 · Grammar → Pick exercises: cards, filter, add two, preview one
+click($('tab-grammar'));
+assert.equal($('panel-pick').hidden, false);
 assert.equal($('cards').children.length, 13);
 click([...$('filters').children].find(b => b.textContent === 'Gaps'));
 assert.equal($('cards').children.length, 4);
@@ -74,7 +94,8 @@ assert.ok(drawnTexts > 500, 'the cards and the preview were painted');
 console.log('Pick: 13 cards painted, filter, preview, two exercises added');
 
 // 2 · Ask an AI
-click($('tab-ask'));
+click(document.querySelector('#panel-pick [data-step="ask"]'));
+assert.equal($('panel-ask').hidden, false);
 $('ask-topic').value = 'weather';
 $('ask-topic').dispatchEvent(new window.Event('input'));
 $('ask-target').value = 'humid, freezing, drizzle, gale, drought';
@@ -93,7 +114,7 @@ assert.match(copied, /\(from my course material\)\nhumid, freezing, drizzle, gal
 assert.match($('ask-status').textContent, /Copied/);
 console.log(`Ask an AI: prompt copied (${copied.length} characters)`);
 
-// 3 · Check: a file with a problem, then the sample
+// 3 · Exercises: a file with a problem, then the sample
 click($('tab-check'));
 $('file-text').value = '# Bad | B1\n@ gapbox | Fill.\n1. No gap here.\n2. A [cat] sat.';
 click($('read'));

@@ -10,8 +10,11 @@ export const DEFAULT_STATE = {
   picked: [],                 // [{ id, type, count, settings, words }]
   ask: { title: '', level: 'B1', target: '', topic: '', source: 'nothing', sourceText: '', variety: 'British' },
   file: { name: '', text: '' },
-  print: { version: 'student+key', look: 'blueprint', colour: 'colour', edges: 'full', handout: '', nameLine: true, marks: true, badge: 'Worksheet', seed: 1 },
-  tab: 'pick',
+  print: { version: 'student+key', look: 'blueprint', colour: 'colour', edges: 'full', handout: '', nameLine: true, marks: true, badge: 'Worksheet', seed: 1, zoom: 'fit' },
+  vocab: { show: 'all', section: '', search: '' },   // 1 · Vocab: the word list's filter (the words are in IndexedDB, js/bank.js)
+  bankPick: { sourceId: '', sets: [] },             // 3 · Exercises: the sets ticked for a worksheet
+  grammarStep: 'pick',                               // 2 · Grammar shows pick or ask
+  tab: 'vocab',
 };
 
 export function loadState() {
@@ -23,6 +26,8 @@ export function loadState() {
       ask: { ...DEFAULT_STATE.ask, ...(saved.ask || {}) },
       file: { ...DEFAULT_STATE.file, ...(saved.file || {}) },
       print: { ...DEFAULT_STATE.print, ...(saved.print || {}) },
+      vocab: { ...DEFAULT_STATE.vocab, ...(saved.vocab || {}) },
+      bankPick: { sourceId: String((saved.bankPick || {}).sourceId || ''), sets: Array.isArray((saved.bankPick || {}).sets) ? saved.bankPick.sets.filter(Number.isInteger) : [] },
       picked: Array.isArray(saved.picked) ? saved.picked : [],
     };
   } catch {

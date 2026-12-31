@@ -10,19 +10,21 @@
 
 const PREFIX = 'english-handwriting-practice-';
 // PRECACHE-START (written by tools/update-sw.mjs; do not edit by hand)
-const VERSION = '192f37bc59';
+const VERSION = '9d6558c7eb';
 const PRECACHE = [
   "./",
   "index.html",
   "app.css",
   "manifest.webmanifest",
   "js/app.js",
+  "js/bank.js",
   "js/config.js",
   "js/crossword.js",
   "js/draw.js",
   "js/drawing.js",
   "js/fonts.js",
   "js/format.js",
+  "js/forms.js",
   "js/layout.js",
   "js/markup.js",
   "js/paint.js",
@@ -32,6 +34,7 @@ const PRECACHE = [
   "js/sheet-worker.js",
   "js/store.js",
   "js/types.js",
+  "js/vocab.js",
   "vendor/fontkit.esm.min.js",
   "vendor/pdf-lib.esm.min.js",
   "fonts/Barlow-Italic.ttf",
@@ -80,6 +83,7 @@ const PRECACHE = [
   "samples/tick.txt",
   "samples/truefalse.txt",
   "samples/verbs.txt",
+  "samples/vocab/word-list.txt",
   "samples/wordform.txt",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",

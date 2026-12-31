@@ -13,6 +13,8 @@ Plain ES modules, no build step, no framework. Runs in Safari on iPhone and Chro
 - Cache names start with `english-handwriting-practice-`; sw.js opens only its own cache and
   deletes only caches with that prefix; no `caches.match()`, no `skipWaiting()`.
 - localStorage: only the key `english-handwriting-practice.state`; never `localStorage.clear()`.
+- IndexedDB: only the database `english-handwriting-practice-bank` (js/bank.js); a new DB version
+  adds a step to `upgrade()` and never deletes Two's words.
 - After changing any app file: `node tools/update-sw.mjs`.
 - No HTML strings with data: build the DOM with `h()` in js/app.js.
 - Never commit or push without Two's fresh yes. Deliver a zip + assessment.
@@ -35,10 +37,15 @@ js/paint.js         layout -> canvas (gallery, preview)
 js/fonts.js         loads the eleven fonts for fontkit and as CSS fonts
 js/sheet-worker.js, js/pdf-maker.js   the PDF worker
 js/store.js         state, copy, save file
+js/forms.js         word forms: boost -> boosted, die out -> dying out, take sb by surprise (pure)
+js/vocab.js         the word bank: read a word-list file, import/merge, export, backup, sets -> worksheet (pure)
+js/bank.js          the word bank in IndexedDB (browser)
 js/app.js           the screen
 prompts/common.txt, prompts/types/<type>.txt   the prompt parts ({PLACEHOLDERS})
 samples/<type>.txt  the gallery samples (also test files); samples/demo.txt "Try a sample"
+samples/vocab/word-list.txt   1 · Vocab "Try a sample" (also the test file)
 docs/FORMAT.md      the file format
+docs/VOCAB.md       the word-list file and the word bank
 tools/update-sw.mjs, tools/make-pdf.mjs
 tests/*.test.js     npm test;  tests/smoke/app.mjs  npm run smoke (jsdom)
 ```
@@ -80,7 +87,14 @@ red line (tests/prompt.test.js checks it).
 3. `prompts/types/<id>.txt` with {COUNT} {INSTRUCTION} and its settings; `samples/<id>.txt`.
 4. docs/FORMAT.md, `npm test`, `node tools/update-sw.mjs`.
 
+## Tabs and the word bank (Two, 31 Dec 2026)
+1 · Vocab (word bank) · 2 · Grammar (Pick + Ask an AI) · 3 · Exercises (the bank's sets + the
+worksheet file) · 4 · Print (options beside a big preview, Review pages one at a time). The bank
+writes ordinary worksheet files, so everything prints through format.js/layout.js. Barlow has no IPA:
+layout.js sets such texts in the Source Sans 3 file of the same role. Vietnamese prints on student
+pages only when Two switches it on. See docs/VOCAB.md.
+
 ## Not built yet
-Vocabulary list and vocab check, reading with question sets, MC cloze, test mode with a cover,
+App-built exercises from the word bank (release 2, docs/VOCAB.md), vocabulary list and vocab check, reading with question sets, MC cloze, test mode with a cover,
 "check the key" with a second AI; word search; pictures in exercises (drawings are on the grammar
 page only).
